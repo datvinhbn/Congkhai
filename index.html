@@ -15,7 +15,7 @@
   --warn:#9a6000;--warn-soft:#fff4d8;
 }
 *{box-sizing:border-box}
-html{font-size:19px}
+html{font-size:16px}
 body{margin:0;font:1rem/1.5 system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(7.5rem + env(safe-area-inset-bottom,0px))}
 main{max-width:1000px;margin:auto;padding:12px 16px 16px}
 h1{font-size:1.42rem;margin:4px 0 12px;text-transform:uppercase;letter-spacing:.01em}
@@ -231,7 +231,7 @@ const save=()=>store.save(S).then(()=>sync()).catch(()=>alert('Không lưu đư�
 function blankState(){
   return {
     v:5,
-    font:S?.font||19,
+    co:S?.co,
     price:{dien:3000,nuoc:60000,rac:25000},
     chu:{ten:'Chủ nhà',sdt:'',nh:'',stk:'',ctk:'',wifiPass:''},
     rooms:[],
@@ -358,7 +358,6 @@ const views={
     const list=billed(month);
     return `<h1>Chốt sổ và hóa đơn</h1>
       <label>Tháng chốt số<input type="month" value="${month}" onchange="if(this.value){month=this.value;render()}"></label>
-      ${fontBar()}
       <button style="width:100%;margin:10px 0" class="${chiChuaThu?'pri':''}" onclick="chiChuaThu=!chiChuaThu;render()">${chiChuaThu?'Hiện tất cả phòng':`Chỉ xem phòng chưa thu (${list.filter(r=>!calc(r,month).paid).length})`}</button>
       ${oTim()}
       <div class="bills">${list.filter(r=>!chiChuaThu||!calc(r,month).paid).map(r=>`<div class="card ${calc(r,month).paid?'done':''}" id="row-${r.id}" data-phong="${esc(r.no)}">${cells(r)}</div>`).join('')}</div>
@@ -424,8 +423,8 @@ function cells(r){
     ${c.tru?line('total',c.con<0?'Trả lại khách':'Còn phải thu',vnd(Math.abs(c.con))):''}
     <div class="row"><button class="pri" onclick="receipt('${r.id}')">Sao chép tin nhắn</button></div>`;
 }
-const fontBar=()=>`<div class="row" style="margin-bottom:10px">Cỡ chữ: ${[[16,'Nhỏ'],[19,'Vừa'],[23,'Lớn']].map(([n,t])=>`<button class="${(S.font||19)==n?'pri':''}" onclick="setFont(${n})">${t}</button>`).join('')}</div>`;
-function setFont(n){S.font=n;save();render()}
+const fontBar=()=>`<div class="row" style="margin-bottom:10px">Cỡ chữ: ${[[16,'Nhỏ'],[19,'Vừa'],[23,'Lớn']].map(([n,t])=>`<button class="${(S.co||16)==n?'pri':''}" onclick="setFont(${n})">${t}</button>`).join('')}</div>`;
+function setFont(n){S.co=n;save();render()}
 function sums(){
   const c=billed(month).map(r=>calc(r,month)),thieu=c.filter(x=>!x.ok).length;
   return `<div class="big">Tổng: ${vnd(c.filter(x=>x.ok).reduce((a,x)=>a+x.tong,0))}</div>${thieu?`<div class="mute">Còn ${thieu} phòng chưa có số điện hợp lệ, chưa cộng vào.</div>`:''}`;
@@ -584,7 +583,7 @@ async function delTenant(id,rid){
 function savePrice(){S.price.dien=nghin('dien');save();alert('Đã lưu giá điện.')}
 function go(t){tab=t;tim='';render();if(t==='set'&&M?.token&&!M.needRelogin)refreshHouseMeta(false)}
 function render(){
-  document.documentElement.style.fontSize=(S.font||19)+'px';
+  document.documentElement.style.fontSize=(S.co||16)+'px';
   $('#app').innerHTML=views[tab]();
   locPhong();
   $('#nav').innerHTML=[['home','Tổng quan','🏠'],['rooms','Phòng','🚪'],['bill','Hóa đơn','🧾'],['set','Cài đặt','⚙️']].map(([k,n,i])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><span aria-hidden="true">${i}</span>${n}</button>`).join('');
@@ -607,7 +606,7 @@ function toRec(s){
 function fromRec(o){
   const base=blankState();
   const cfg=o.cfg||{};
-  const s={...base,...cfg,rooms:[],tenants:[],bills:{},evn:{},wifi:{},font:S?.font||19};
+  const s={...base,...cfg,rooms:[],tenants:[],bills:{},evn:{},wifi:{},co:S?.co};
   s.price={...base.price,...(cfg.price||{})};
   s.chu={...base.chu,...(cfg.chu||{})};
   if(s.chu.wifiPass===undefined)s.chu.wifiPass='';
