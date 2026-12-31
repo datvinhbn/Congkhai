@@ -184,6 +184,35 @@ details summary{cursor:pointer;padding:4px 0;font-size:.92rem;color:var(--main-d
 .acct-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .step-list{padding-left:1.25rem;margin:8px 0;font-size:.88rem}
 .step-list li{margin-bottom:6px}
+.bills{gap:26px}
+.bills>.card{margin:0;border:3px solid #b86e00;border-radius:14px;overflow:hidden;padding-top:0}
+.bills>.card.done{border-color:var(--ok)}
+.bills .dau{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 -14px 10px;padding:10px 14px;background:#ffe7b8}
+.bills .done .dau{background:#cdeedb}
+.bills .so{font-size:1.5rem;font-weight:800;line-height:1.2;min-width:0}
+.bills .so small{display:block;font-size:.85rem;font-weight:600}
+.bills .dau button{background:#fff}
+.dsphong{gap:22px!important}
+.dsphong>.card{border:3px solid #8a9a9c;border-radius:14px;overflow:hidden;padding-top:0}
+.dsphong>.card.co{border-color:var(--main)}
+.dsphong .dau{margin:0 -14px 8px;padding:10px 14px;background:#e3e8e8;font-size:1.4rem;font-weight:800}
+.dsphong .co .dau{background:var(--main);color:#fff}
+.dsphong .khach{border-top:1px dashed var(--line);padding:8px 0;overflow-wrap:anywhere}
+.dsphong .dau i{font-weight:500;font-size:1.1rem;margin-left:8px}
+.dsphong .tt{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px dashed var(--line)}
+.dsphong .tt b{text-align:right}
+.dsphong{gap:28px!important}
+.dsphong>.card,.dsphong>.card.co{border:0;border-radius:18px;box-shadow:0 0 0 1px #c5d3d6,0 8px 20px rgba(20,40,43,.18)}
+.dsphong .dau,.dsphong .co .dau{background:linear-gradient(135deg,#64748b,#475569);color:#fff;padding:14px}
+.dsphong .co .dau{background:linear-gradient(135deg,#4f46e5,#0891b2)}
+.dsphong .dau i{display:block;margin:2px 0 0;font-size:1.05rem}
+.khung,.dsphong>.card,.dsphong>.card.co,.bills>.card,.bills>.card.done{border:0;border-radius:18px;overflow:hidden;padding-top:0;background:#fff;box-shadow:0 0 0 1px #c5d3d6,0 8px 20px rgba(20,40,43,.18)}
+.card.khung{margin:0 0 22px}
+.khung .dau,.dsphong .dau,.dsphong .co .dau,.bills .dau,.bills .done .dau{display:flex;margin:0 -14px 10px;padding:12px 14px;background:linear-gradient(135deg,#4f46e5,#0891b2);color:#fff}
+.khung .dau,.dsphong .dau,.dsphong .co .dau{flex-direction:column;align-items:flex-start;font-size:1.4rem;font-weight:800}
+.khung .dau i{font-size:1.05rem;font-weight:500}
+.bills .so small{font-size:1.05rem;font-weight:500}
+.bills .dau button{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -336,19 +365,18 @@ const views={
       <p class="mute">${sub}Chủ nhà: ${esc(S.chu.ten)}${S.chu.sdt?', '+esc(S.chu.sdt):''}</p>
       <div class="grid">${box('Tổng số phòng',S.rooms.length)}${box('Đang thuê',rent)}${box('Phòng trống',S.rooms.length-rent)}${box('Chưa đóng tiền',unpaid.length)}</div>
       <div class="card" style="margin-top:10px"><div class="mute">Doanh thu dự kiến (phòng chưa chốt điện thì chưa tính tiền điện)</div><div class="big">${vnd(list.reduce((a,r)=>a+calc(r,m).tong,0))}</div></div>
-      ${unpaid.map(r=>`<div class="card row between"><span class="key">${esc(r.no)}</span><b>${vnd(calc(r,m).tong)}</b><button onclick="go('bill')">Chốt sổ</button></div>`).join('')}
+      ${unpaid.map(r=>`<div class="card khung"><div class="dau">Phòng ${esc(r.no)}<i>${esc(S.tenants.find(t=>t.room===r.id)?.ten||'Chưa nhập tên')}</i></div><div class="row between"><b>${vnd(calc(r,m).tong)}</b><button onclick="go('bill')">Chốt sổ</button></div></div>`).join('')}
       ${!S.rooms.length?`<div class="card"><p class="mute">Chưa có phòng nào. Bấm nút bên dưới để thêm phòng đầu tiên.</p><button class="pri" onclick="go('rooms');editRoom()">Thêm phòng đầu tiên</button></div>`:''}`;
   },
   rooms(){
     return `<h1>Danh sách phòng</h1><button class="pri" onclick="editRoom()">Thêm phòng</button>${oTim()}
-      <div class="grid" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
-        ${S.rooms.map(r=>`<div class="card" data-phong="${esc(r.no)}"><span class="key">${esc(r.no)}</span>
+      <div class="grid dsphong" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">
+        ${S.rooms.map(r=>`<div class="card ${r.thue?'co':''}" data-phong="${esc(r.no)}"><div class="dau">Phòng ${esc(r.no)}${(n=>n?` <i>${esc(n)}</i>`:'')(S.tenants.find(t=>t.room===r.id)?.ten)}</div>
           <label class="tag ${r.thue?'':'no'}" style="display:flex;align-items:center;gap:8px;min-height:2.7rem;margin:6px 0">
             <input type="checkbox" style="display:inline;width:1.5rem;height:1.5rem;min-height:0;margin:0" ${r.thue?'checked':''} onchange="setThue('${r.id}',this.checked)">
             ${r.thue?'Đang thuê':'Trống <small>(tích nếu đã có người thuê)</small>'}
           </label>
-          <div class="big">${vnd(r.gia)}</div>
-          <div class="mute">${people(r)} người đang ở${r.vao?`<br>Vào ở: ${dmy(r.vao)}`:''}${r.coc?`<br>Đã cọc: ${vnd(r.coc)}`:''}</div>
+          ${(()=>{const t=S.tenants.find(x=>x.room===r.id),d=(a,b)=>`<div class="tt"><span>${a}</span><b>${b}</b></div>`;return d('Giá phòng',vnd(r.gia))+(true?d('Số người ở',people(r))+d('Điện thoại',t?.sdt?`<a href="tel:${esc(t.sdt)}">${esc(t.sdt)}</a>`:'Chưa có')+d('Ngày vào ở',r.vao?dmy(r.vao):'Chưa nhập')+d('Tiền cọc',r.coc?vnd(r.coc):'Không')+d('Tiền tháng '+(now.getMonth()+1),!r.thue?'—':calc(r,ym(now)).paid?'✓ Đã thu':'Chưa thu'):'')})()}
           <div class="row"><button class="pri" onclick="detail('${r.id}')">Xem chi tiết</button><button onclick="editTenant('${r.id}')">Thêm khách</button></div>
         </div>`).join('')}
       </div>
@@ -408,7 +436,8 @@ function saveChu(){
 function cells(r){
   const c=calc(r,month);
   const line=(k,t,v)=>`<div class="money ${k}"><span>${t}</span><b>${v}</b></div>`;
-  return `<div class="row between" style="margin:0"><span class="key">${esc(r.no)}</span><button class="tag ${c.paid?'':'no'}" style="flex:0 0 auto;white-space:nowrap;padding:6px 12px" onclick="pay('${r.id}')">${c.paid?'✓&nbsp;Đã&nbsp;thu':'Chưa&nbsp;thu'}</button></div>
+  const khach=S.tenants.find(t=>t.room===r.id)?.ten||'';
+  return `<div class="dau"><span class="so">Phòng ${esc(r.no)}<small><i>${esc(khach)}</i></small></span><button class="tag ${c.paid?'':'no'}" style="flex:0 0 auto;white-space:nowrap;padding:6px 12px" onclick="pay('${r.id}')">${c.paid?'✓&nbsp;Đã&nbsp;thu':'Chưa&nbsp;thu'}</button></div>
     <div class="idx"><label>Số cũ<span class="old">${c.cu}</span></label><label>Số mới<input class="new ${c.has&&!c.ok?'err':''}" type="number" inputmode="numeric" placeholder="Nhập" value="${c.moi??''}" ${c.paid?'disabled':''} onchange="setIndex('${r.id}',this.value)"></label></div>
     <label>Phí dịch vụ chung<small>(mọi phòng như nhau)</small><span style="display:flex;align-items:center;gap:6px"><input type="number" inputmode="numeric" placeholder="Ví dụ 20" value="${c.wifi?c.wifi/1000:''}" ${c.paid?'disabled':''} onchange="setWifi(this.value)"><b>.000 đ</b></span></label>
     <div class="idx"><label>Ở từ ngày<input type="date" value="${c.tu}" ${c.paid?'disabled':''} onchange="setBill('${r.id}','tu',this.value)"></label><label>Tính đến ngày<input type="date" value="${c.den}" ${c.paid?'disabled':''} onchange="setBill('${r.id}','den',this.value)"></label></div>
@@ -421,7 +450,7 @@ function cells(r){
     ${c.has&&!c.ok?'<p class="tag no">Số mới nhỏ hơn số cũ. Hãy nhập lại.</p>':''}
     ${c.coc?line('rac','Đã đặt cọc',vnd(c.coc))+`<label style="margin-top:8px"><input type="checkbox" style="display:inline;width:auto;min-height:0" ${c.tru?'checked':''} ${c.paid?'disabled':''} onchange="setBill('${r.id}','tru',this.checked)"> Trừ cọc vào phiếu này <small>(khách trả phòng)</small></label>`:''}
     ${c.tru?line('total',c.con<0?'Trả lại khách':'Còn phải thu',vnd(Math.abs(c.con))):''}
-    <div class="row"><button class="pri" onclick="receipt('${r.id}')">Sao chép tin nhắn</button></div>`;
+    <div class="row"><button class="pri" onclick="receipt('${r.id}')">Sao chép tin nhắn</button>${c.paid&&r.thue?`<button onclick="traPhong('${r.id}')">Khách trả phòng</button>`:''}</div>`;
 }
 const fontBar=()=>`<div class="row" style="margin-bottom:10px">Cỡ chữ: ${[[16,'Nhỏ'],[19,'Vừa'],[23,'Lớn']].map(([n,t])=>`<button class="${(S.co||16)==n?'pri':''}" onclick="setFont(${n})">${t}</button>`).join('')}</div>`;
 function setFont(n){S.co=n;save();render()}
@@ -442,6 +471,19 @@ function confirmPay(id){
   S.bills[k]={...S.bills[k],moi:c.moi,paid:!c.paid,snap:{cu:c.cu,gia:c.gia,n:c.n,vao:c.vao,coc:c.coc,price:{...c.price}}};
   save();dlg.close();render();
 }
+async function traPhong(id){
+  const r=room(id),k=month+'_'+id,b=S.bills[k];
+  const no=Object.keys(S.bills).find(x=>x!==k&&x.endsWith('_'+id)&&!S.bills[x].paid&&S.bills[x].moi!=null);
+  if(no)return alert(`Phòng này còn tháng ${no.slice(5,7)}/${no.slice(0,4)} chưa thu. Hãy thu xong rồi mới trả phòng.`);
+  const c=calc(r,month),ds=S.tenants.filter(t=>t.room===id),ten=ds.map(t=>t.ten).join(', ');
+  if(!await hoi(`${ten||'Khách'} trả phòng ${r.no}? Hãy chắc đã tính đúng ngày đi và tiền cọc. Thông tin, ảnh CCCD của khách sẽ bị xóa; phiếu cuối được lưu lại.`,'Trả phòng'))return;
+  S.bills['cu'+uid()]={...b,phong:id,thang:month,khach:ten,sdt:ds[0]?.sdt||'',tong:c.tong};
+  delete S.bills[k];
+  S.tenants=S.tenants.filter(t=>t.room!==id);
+  Object.assign(r,{dau:c.moi,dauTu:month,vao:'',coc:0,nguoi:'',zalo:'',thue:false});
+  save();render();alert('Đã trả phòng. Khi có khách mới, vào mục Phòng để thêm khách và nhập ngày vào ở.');
+}
+const lichSu=id=>Object.values(S.bills).filter(b=>b.phong===id).map(b=>`<div class="mute">Đã đi: <b>${esc(b.khach)}</b> ${esc(b.sdt)}, phiếu cuối ${b.thang.slice(5)}/${b.thang.slice(0,4)}: ${vnd(b.tong)}</div>`).join('');
 function receipt(id){
   const r=room(id),c=calc(r,month);if(!c.ok)return alert('Hãy nhập chỉ số điện mới hợp lệ trước.');
   const chu=S.chu||{};
@@ -533,6 +575,7 @@ function detail(id){
   const r=room(id);
   modal(`<span class="key">${esc(r.no)}</span> ${vnd(r.gia)}<div class="row"><button onclick="editRoom('${id}')">Sửa phòng</button><button class="del" onclick="delRoom('${id}')">Xóa phòng</button></div>
     ${S.tenants.filter(t=>t.room===id).map(t=>`<div class="card" style="margin-top:10px"><b>${esc(t.ten)}</b><div class="mute">SĐT: ${esc(t.sdt)}<br>Ngày sinh: ${esc(dmy(t.ns))}<br>CCCD: ${esc(t.cccd)}<br>Quê quán: ${esc(t.que)}</div><div class="row"><button onclick="editTenant('${id}','${t.id}')">Sửa, xem ảnh CCCD</button><button class="del" onclick="delTenant('${t.id}','${id}')">Xóa khách</button></div></div>`).join('')||'<p>Chưa có khách. Bấm “Thêm khách” để bắt đầu.</p>'}
+    ${lichSu(id)}
     <div class="row cuoi"><button class="pri" onclick="editTenant('${id}')">Thêm khách</button><button class="dong" onclick="dlg.close()">Đóng</button></div>`);
 }
 function editTenant(rid,id){
