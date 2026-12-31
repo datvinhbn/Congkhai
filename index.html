@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Ứng dụng quản lý nhà trọ, chốt điện nước, gửi phiếu thu Zalo và đồng bộ nhiều tài khoản cho chủ nhà.">
+<title>Quản lý Nhà trọ</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d5c63'/%3E%3Cpath d='M32 14L12 31h6v19h10V38h8v12h10V31h6L32 14z' fill='%23e3b04b'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#eef2f1;--card:#fff;--ink:#14282b;--mute:#55686b;--line:#d3dedc;
+  --main:#0d5c63;--main-dark:#084248;--main-soft:#e2f0ef;
+  --brass:#e3b04b;--brass-soft:#fff6df;--brass-ink:#3c2b03;
+  --bad:#b3402f;--bad-soft:#fdecea;--ok:#237a4b;--ok-soft:#eaf6ef;
+  --warn:#9a6000;--warn-soft:#fff4d8;
+}
+*{box-sizing:border-box}
+html{font-size:19px}
+body{margin:0;font:1rem/1.5 system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(7.5rem + env(safe-area-inset-bottom,0px))}
+main{max-width:1000px;margin:auto;padding:12px 16px 16px}
+h1{font-size:1.42rem;margin:4px 0 12px;text-transform:uppercase;letter-spacing:.01em}
+h3{margin:0 0 10px;font-size:1.18rem}
+h4{margin:12px 0 6px;font-size:1rem}
+p{margin:8px 0}
+a{color:var(--main)}
+
+/* Thanh trạng thái đồng bộ phía trên */
+.sync-bar{
+  width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:0;border-bottom:1px solid var(--line);border-radius:0;
+  padding:8px 14px;min-height:2.4rem;font-size:.82rem;font-weight:700;
+  background:#e7eeed;color:var(--mute);cursor:pointer;text-align:center;
+}
+.sync-bar .dot{width:9px;height:9px;border-radius:50%;background:#8fa3a6;flex:none}
+.sync-bar.ok{background:var(--ok-soft);color:var(--ok);border-color:#c4e3cf}
+.sync-bar.ok .dot{background:var(--ok)}
+.sync-bar.err{background:var(--bad-soft);color:var(--bad);border-color:#f2c7c2}
+.sync-bar.err .dot{background:var(--bad)}
+.sync-bar.warn{background:var(--warn-soft);color:var(--warn);border-color:#f1d79d}
+.sync-bar.warn .dot{background:#d48a00}
+.sync-bar.busy .dot{background:var(--main);animation:pulse 1s infinite alternate}
+@keyframes pulse{from{opacity:.35;transform:scale(.85)}to{opacity:1;transform:scale(1.15)}}
+
+/* Thanh điều hướng đáy */
+nav{
+  position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;z-index:2;
+  padding:8px 8px calc(12px + env(safe-area-inset-bottom,0px));
+  background:#d7e2e1;border-top:1px solid var(--line);
+}
+nav button,nav button.on{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-width:0;min-height:4.4rem;padding:6px 0;white-space:nowrap;
+  font-size:min(.85rem,4vw);font-weight:700;
+  background:#fff;color:var(--main);border:1px solid #b9cbc9;border-radius:16px;
+  box-shadow:0 5px 0 #9db5b3;transition:transform .08s ease,box-shadow .08s ease;
+}
+nav button span{font-size:1.45rem;line-height:1.2}
+nav button.on{background:var(--main);color:#fff;border-color:var(--main);box-shadow:0 2px 0 #06353a;transform:translateY(3px)}
+nav button:active{transform:translateY(4px);box-shadow:none}
+
+/* Bố cục chung */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;min-width:0;max-width:100%}
+.grid .card{margin:0}
+.big{font-size:1.42rem;font-weight:700}
+.mute{color:var(--mute);font-size:0.86rem}
+.key{display:inline-block;background:var(--brass);color:#2d2104;font-weight:800;border-radius:20px 8px 8px 20px;padding:3px 14px;font-size:1.1rem}
+.key:before{content:"●";font-size:0.82rem;margin-right:8px;vertical-align:middle;color:var(--bg)}
+
+button,input,select{
+  font:inherit;border-radius:9px;border:1px solid var(--line);
+  padding:9px 12px;background:#fff;color:var(--ink);min-height:2.7rem;min-width:0;max-width:100%;
+}
+button{cursor:pointer;font-weight:600;transition:filter .12s ease,background .12s ease}
+button:hover:not(:disabled){filter:brightness(.97)}
+button:disabled{opacity:.6;cursor:not-allowed}
+.pri{background:var(--main);color:#fff;border-color:var(--main);font-weight:700}
+.pri:hover:not(:disabled){background:var(--main-dark)}
+.soft{background:var(--main-soft);color:var(--main-dark);border-color:#bdd6d4;font-weight:700}
+.del{color:var(--bad);border-color:#e9c3be}
+.dong{background:#a34b00;color:#fff;border-color:#a34b00;font-weight:700}
+.w100{width:100%}
+
+label{display:block;font-size:0.86rem;color:var(--mute);margin-bottom:9px;font-weight:600}
+label input,label select{display:block;width:100%;margin-top:4px;font-weight:500}
+label b{white-space:nowrap}
+small{font-style:italic;font-weight:400;font-size:.82rem;color:var(--mute)}
+label small{display:block}
+.money small,label input[type=checkbox]~small{display:inline}
+
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.row.cuoi button{flex:1}
+.between{justify-content:space-between}
+.tag{font-size:0.85rem;font-weight:700;color:var(--ok)}
+.tag.no{color:var(--bad)}
+button.tag{text-transform:uppercase}
+
+/* Banner nhắc đăng nhập trên trang chủ */
+.acct-banner{
+  background:var(--main-soft);border:1px solid #b5d4d1;border-radius:12px;
+  padding:12px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px;
+  align-items:center;justify-content:space-between;
+}
+.acct-banner.warn{background:var(--warn-soft);border-color:#ecd195}
+.acct-banner strong{display:block;color:var(--main-dark);font-size:.96rem}
+.acct-banner.warn strong{color:#6f4300}
+.acct-banner span{font-size:.84rem;color:var(--ink)}
+
+/* Hóa đơn */
+.bills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr));gap:12px;min-width:0;max-width:100%}
+.bills .card{margin:0}
+.bills .done{border:4px solid var(--ok);background:#eef8f1}
+.bills .card>label,.bills .idx label{text-align:center;color:var(--ink);font-weight:700}
+.bills .card>label:has(input[type=checkbox]){text-align:left}
+.bills .card>label input:not([type=checkbox]),.bills .idx input,.old{text-align:center;font-weight:700}
+.bills .idx label{display:flex;flex-direction:column;justify-content:flex-end}
+.bills input[type=date]::-webkit-datetime-edit{display:flex;justify-content:center;flex:1}
+.bills input[type=date]::-webkit-date-and-time-value{text-align:center}
+.idx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.idx label{margin:0;font-weight:700}
+.old,.idx input{display:block;width:100%;height:3.4rem;margin-top:4px;font-size:1.45rem;font-weight:800;text-align:right;padding:0 10px;border-radius:8px;font-variant-numeric:tabular-nums}
+.old{background:#e3e7e7;color:#44565a;line-height:3.4rem}
+.idx .new{background:#fff6d6;border:3px solid #b77f0c;color:#000}
+.idx .new.err{background:var(--bad-soft);border-color:var(--bad)}
+.idx input[type=date]{font-size:.9rem;font-weight:600;padding:0 4px;text-align:left}
+.money{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.money b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.phong{color:#173f8a}.dien{color:#a34b00}.nuoc{color:#00697d}.rac{color:#5c4a6e}
+.total{color:#b00020;font-size:1.26rem;font-weight:800;border:0}
+.money.total span{text-transform:uppercase}
+.bills .row button{flex:1}
+
+/* Ảnh, modal, textarea */
+img{width:100%;max-height:180px;object-fit:contain;border-radius:8px;background:var(--bg)}
+img:not([src]){display:none}
+dialog{border:0;border-radius:14px;width:min(480px,94vw);max-width:96vw;max-height:90vh;padding:18px;overflow-y:auto;box-shadow:0 20px 60px #061b1e55}
+dialog::backdrop{background:#0b1f2299}
+body:has(dialog[open]) nav{visibility:hidden;pointer-events:none}
+textarea{width:100%;height:260px;font:inherit;border:1px solid var(--line);border-radius:9px;padding:10px}
+[hidden]{display:none!important}
+
+/* Tài khoản & chia sẻ nhà trọ */
+.auth-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);padding:5px;border-radius:11px;margin:10px 0 14px}
+.auth-tabs button{border:0;background:transparent;color:var(--mute);min-height:2.45rem;padding:6px 4px;font-size:.8rem;font-weight:700;border-radius:8px;white-space:nowrap}
+.auth-tabs button.on{background:#fff;color:var(--main);box-shadow:0 1px 4px #00000018}
+.form-msg{padding:10px 12px;border-radius:9px;font-size:.86rem;font-weight:600;margin:8px 0 12px;line-height:1.4}
+.form-msg.err{background:var(--bad-soft);color:var(--bad);border:1px solid #f0c2bc}
+.form-msg.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe0cb}
+.form-msg.info{background:var(--main-soft);color:var(--main-dark);border:1px solid #b5d4d1}
+.pw-wrap{position:relative;display:flex;align-items:center;margin-top:4px}
+.pw-wrap input{margin:0;padding-right:3.5rem;width:100%}
+.pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-height:2.1rem;padding:2px 8px;border:0;background:transparent;color:var(--mute);font-size:.8rem;font-weight:700}
+
+.invite-box{background:var(--brass-soft);border:1px solid #ead193;border-radius:12px;padding:12px 14px;margin:12px 0}
+.invite-code{
+  font:800 1.55rem/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.12em;color:var(--brass-ink);text-align:center;
+  background:#fff;border:2px dashed #d3a030;border-radius:10px;
+  padding:10px 8px;margin:8px 0;user-select:all;
+}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.76rem;font-weight:700;background:var(--main-soft);color:var(--main-dark);vertical-align:middle}
+.badge.owner{background:var(--brass);color:var(--brass-ink)}
+.badge.self{background:#e7ecec;color:#415558}
+.member-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.member-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafcfc}
+.avatar{
+  width:38px;height:38px;border-radius:50%;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--main);color:#fff;font-weight:800;font-size:.95rem;
+}
+.member-info{flex:1;min-width:0}
+.member-info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92rem}
+.member-info span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;color:var(--mute)}
+.house-pick{
+  width:100%;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;margin-bottom:8px;
+}
+.house-pick.on{border-color:var(--main);background:var(--main-soft)}
+.house-pick b{display:block;font-size:1rem}
+.house-pick small{font-style:normal}
+.split{border:0;border-top:1px solid var(--line);margin:14px 0}
+details summary{cursor:pointer;padding:4px 0;font-size:.92rem;color:var(--main-dark)}
+.code-inp{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:800;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+.acct-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.step-list{padding-left:1.25rem;margin:8px 0;font-size:.88rem}
+.step-list li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<button id="sync" class="sync-bar" onclick="onSyncBarClick()" type="button">
+  <span class="dot" aria-hidden="true"></span>
+  <span id="syncText">Đang tải…</span>
+</button>
+<main id="app">Đang tải…</main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<dialog id="hoi"></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const vnd=n=>Math.round(n).toLocaleString('vi-VN')+' đ';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const now=new Date(), ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const fmtCode=c=>{const s=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return s.length===8?s.slice(0,4)+'-'+s.slice(4):s};
+const normCode=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const initials=t=>{const p=String(t||'?').trim().split(/\s+/);return ((p[0]?.[0]||'')+(p.length>1?p[p.length-1][0]:'')).toUpperCase()||'?'};
+
+/* Cấu hình máy chủ Supabase mặc định (khóa publishable được phép nằm trong mã; dữ liệu được cô lập chặt bằng RLS) */
+const SB_DEFAULT_URL='https://mkqrjlzzagncolbzavvs.supabase.co';
+const SB_DEFAULT_KEY='sb_publishable_8TEEk0G7feK9bo6oOluyog_eeZyBXCb';
+
+let S, tab='home', month=ym(now), chiChuaThu=false, tim='', photos;
+let M=null, busy=false, syncPending=false, syncState='off', syncText='';
+let myHouses=[], houseMembers=[], pendingInvite='', authMode='login', authErr='', authOk='';
+let pendingServer={url:SB_DEFAULT_URL,key:SB_DEFAULT_KEY};
+
+/* Lớp lưu trữ IndexedDB trên máy */
+const idb=new Promise((ok,no)=>{
+  const r=indexedDB.open('nhatro',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onsuccess=()=>ok(r.result);
+  r.onerror=()=>no(r.error);
+});
+const store={
+  async load(key='state'){const d=await idb;return new Promise((ok,no)=>{const r=d.transaction('kv').objectStore('kv').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
+  async save(v,key='state'){const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,key);t.oncomplete=ok;t.onabort=()=>no(t.error)})}
+};
+const save=()=>store.save(S).then(()=>sync()).catch(()=>alert('Không lưu được dữ liệu. Hãy kiểm tra bộ nhớ máy.'));
+
+/* Trạng thái mặc định trung lập (không chứa thông tin cá nhân của chủ trọ khác) */
+function blankState(){
+  return {
+    v:5,
+    font:S?.font||19,
+    price:{dien:3000,nuoc:60000,rac:25000},
+    chu:{ten:'Chủ nhà',sdt:'',nh:'',stk:'',ctk:'',wifiPass:''},
+    rooms:[],
+    tenants:[],
+    bills:{},
+    evn:{},
+    wifi:{}
+  };
+}
+function mock(){
+  const prev=ym(new Date(now.getFullYear(),now.getMonth()-1,1));
+  const s=blankState();
+  s.chu={ten:'Chủ nhà (dữ liệu mẫu)',sdt:'',nh:'',stk:'',ctk:'',wifiPass:''};
+  [1500000,1800000,2000000,1500000,2200000].forEach((g,i)=>s.rooms.push({id:'r'+i,no:'P10'+(i+1),gia:g,thue:i<3,nguoi:'',dau:[1200,850,2100,430,990][i]}));
+  [[0,'Nguyễn Văn An','0901000001','1998-03-12','000000000001','Nam Định'],[0,'Trần Thị Bình','0901000002','1999-07-25','000000000002','Thái Bình'],[1,'Lê Hoàng Cường','0901000003','1995-11-02','000000000003','Nghệ An'],[2,'Phạm Thu Dung','0901000004','2001-01-18','000000000004','Thanh Hóa'],[2,'Vũ Minh Đức','0901000005','2000-09-09','000000000005','Phú Thọ'],[2,'Đỗ Thị Hà','0901000006','2002-05-30','000000000006','Hà Nam']]
+    .forEach(([r,ten,sdt,ns,cccd,que])=>s.tenants.push({id:uid(),room:'r'+r,ten,sdt,ns,cccd,que,truoc:'',sau:''}));
+  [0,1,2].forEach(i=>{
+    const r=s.rooms[i];
+    s.bills[prev+'_'+r.id]={moi:r.dau+80+i*15,paid:true,snap:{cu:r.dau,gia:r.gia,n:[2,1,3][i],price:{...s.price}}};
+  });
+  return s;
+}
+/* Nâng cấp dữ liệu cũ, giữ nguyên toàn bộ thông tin đã lưu của chủ nhà */
+function upgrade(s){
+  if(!s||typeof s!=='object')return blankState();
+  s.price={dien:3000,nuoc:60000,rac:25000,...(s.price||{})};
+  if(!(s.v>=5))s.price.dien=3000;
+  s.chu={ten:'Chủ nhà',sdt:'',nh:'',stk:'',ctk:'',...(s.chu||{})};
+  if(s.chu.wifiPass===undefined)s.chu.wifiPass=s.chu.sdt==='0949932568'?'@949932568':'';
+  s.rooms=Array.isArray(s.rooms)?s.rooms:[];
+  s.tenants=Array.isArray(s.tenants)?s.tenants:[];
+  s.bills=s.bills&&typeof s.bills==='object'?s.bills:{};
+  s.evn=s.evn&&typeof s.evn==='object'?s.evn:{};
+  s.wifi=s.wifi&&typeof s.wifi==='object'?s.wifi:{};
+  if(s.v>=3){s.v=5;return s}
+  let n=101;const next=()=>{while(s.rooms.some(r=>r.no==='P'+n))n++;return 'P'+n};
+  s.rooms.forEach(r=>{if(/^[AB]\d\d$/.test(r.no))r.no=next()});
+  while(s.rooms.length<35)s.rooms.push({id:uid(),no:next(),gia:1500000,thue:false,nguoi:'',dau:0});
+  s.v=5;return s;
+}
+const hasRealData=(s=S)=>!!(s&&(s.rooms?.length||s.tenants?.length||Object.keys(s.bills||{}).length));
+
+/* Tính tiền */
+const days=d=>!d||d>20?30:d<=10?10:20;
+const people=r=>r.nguoi!==''?+r.nguoi:S.tenants.filter(t=>t.room===r.id).length;
+function oldIndex(r,m){
+  const k=Object.keys(S.bills).filter(k=>k.endsWith('_'+r.id)&&k.slice(0,7)<m&&S.bills[k].moi!=null&&(!r.dauTu||m<r.dauTu||k.slice(0,7)>=r.dauTu)).sort().pop();
+  return k?S.bills[k].moi:+r.dau||0;
+}
+const last=m=>m+'-'+new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+const dmy=d=>d?d.split('-').reverse().join('/'):'';
+function period(b,vao,m){
+  const dau=m+'-01',cuoi=last(m);
+  const tu=b.tu||(vao>dau?vao:dau),den=b.den||cuoi;
+  const co=b.tu||b.den||vao>dau;
+  const so=Math.max(0,Math.round((new Date(den)-new Date(tu))/864e5)+1);
+  return {tu,den,so:co?(tu<=dau&&den>=cuoi?null:so):(b.ngay||null)};
+}
+function calc(r,m){
+  const b=S.bills[m+'_'+r.id]||{}, x=b.paid&&b.snap?b.snap:{cu:oldIndex(r,m),gia:r.gia,n:b.n??people(r),vao:r.vao||'',coc:r.coc||0,price:{...S.price,nuoc:r.nuoc??S.price.nuoc,rac:r.rac??S.price.rac,wifi:S.wifi?.[m]||0}};
+  const has=b.moi!=null, ok=has&&b.moi>=x.cu, kwh=ok?b.moi-x.cu:0;
+  const nuoc=x.n*x.price.nuoc, dien=kwh*x.price.dien, rac=x.price.rac, wifi=x.price.wifi||0;
+  const k=period(b,x.vao||'',m), tinh=k.so===0?0:days(k.so), phong=Math.round(x.gia*tinh/30);
+  const tong=phong+nuoc+dien+rac+wifi, coc=x.coc||0;
+  return {...x,...k,wifi,tinh,phong,coc,tru:!!b.tru,con:tong-(b.tru?coc:0),moi:b.moi,paid:!!b.paid,ok,has,kwh,nuoc,dien,rac,tong};
+}
+const billed=m=>S.rooms.filter(r=>{const b=S.bills[m+'_'+r.id];return r.thue||b?.paid||b?.ngay||b?.den});
+
+/* Tìm phòng */
+const gon=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').replace(/\s/g,'').toLowerCase();
+const oTim=()=>`<div class="row" style="flex-wrap:nowrap;margin:10px 0"><input id="tim" type="search" enterkeyhint="search" autocomplete="off" aria-label="Tìm phòng" placeholder="🔍 Tìm phòng, ví dụ 105" value="${esc(tim)}" oninput="tim=this.value;locPhong()" style="flex:1;border:2px solid var(--main);font-weight:700"><button onclick="tim='';$('#tim').value='';locPhong()">Xóa</button></div><p id="khongthay" class="tag no" hidden></p>`;
+function locPhong(){
+  const k=gon(tim);let n=0;
+  document.querySelectorAll('[data-phong]').forEach(e=>{e.hidden=!gon(e.dataset.phong).includes(k);if(!e.hidden)n++});
+  const t=$('#khongthay');if(t){t.hidden=!k||n>0;t.textContent=tab==='bill'?'Không thấy phòng này trong danh sách hóa đơn đang xem.':'Không thấy phòng nào tên như vậy.'}
+}
+
+/* Giao diện các tab */
+function acctBanner(){
+  if(pendingInvite&&!M?.token){
+    return `<div class="acct-banner warn"><div><strong>Bạn được mời dùng chung nhà trọ</strong><span>Mã mời: <b>${esc(fmtCode(pendingInvite))}</b> — đăng nhập hoặc tạo tài khoản để đồng bộ.</span></div><button class="pri" onclick="openAuth('register')">Liên kết ngay</button></div>`;
+  }
+  if(!M?.token){
+    return `<div class="acct-banner"><div><strong>Đang lưu riêng trên máy này</strong><span>Đăng nhập để nhiều người cùng quản lý &amp; đồng bộ dữ liệu nhà trọ.</span></div><button class="pri" onclick="openAuth('login')">Đăng nhập / Đăng ký</button></div>`;
+  }
+  if(M.needRelogin){
+    return `<div class="acct-banner warn"><div><strong>Phiên đăng nhập đã hết hạn</strong><span>Đăng nhập lại để tiếp tục đồng bộ nhà trọ <b>${esc(M.houseName||'')}</b>.</span></div><button class="pri" onclick="openAuth('login')">Đăng nhập lại</button></div>`;
+  }
+  if(!M.houseId){
+    return `<div class="acct-banner warn"><div><strong>Chưa liên kết nhà trọ</strong><span>Bạn đã đăng nhập (${esc(M.email)}). Hãy tạo nhà trọ mới hoặc nhập mã mời.</span></div><button class="pri" onclick="openHouseSetup()">Chọn nhà trọ</button></div>`;
+  }
+  return '';
+}
+
+const views={
+  home(){
+    const m=ym(now),rent=S.rooms.filter(r=>r.thue).length,list=billed(m);
+    const unpaid=list.filter(r=>!calc(r,m).paid);
+    const box=(t,v)=>`<div class="card"><div class="mute">${t}</div><div class="big">${v}</div></div>`;
+    const sub=M?.houseName?`Nhà trọ: <b>${esc(M.houseName)}</b> · `:'';
+    return `${acctBanner()}<h1>Tổng quan tháng ${m.slice(5)}/${m.slice(0,4)}</h1>
+      <p class="mute">${sub}Chủ nhà: ${esc(S.chu.ten)}${S.chu.sdt?', '+esc(S.chu.sdt):''}</p>
+      <div class="grid">${box('Tổng số phòng',S.rooms.length)}${box('Đang thuê',rent)}${box('Phòng trống',S.rooms.length-rent)}${box('Chưa đóng tiền',unpaid.length)}</div>
+      <div class="card" style="margin-top:10px"><div class="mute">Doanh thu dự kiến (phòng chưa chốt điện thì chưa tính tiền điện)</div><div class="big">${vnd(list.reduce((a,r)=>a+calc(r,m).tong,0))}</div></div>
+      ${unpaid.map(r=>`<div class="card row between"><span class="key">${esc(r.no)}</span><b>${vnd(calc(r,m).tong)}</b><button onclick="go('bill')">Chốt sổ</button></div>`).join('')}
+      ${!S.rooms.length?`<div class="card"><p class="mute">Chưa có phòng nào. Bấm nút bên dưới để thêm phòng đầu tiên.</p><button class="pri" onclick="go('rooms');editRoom()">Thêm phòng đầu tiên</button></div>`:''}`;
+  },
+  rooms(){
+    return `<h1>Danh sách phòng</h1><button class="pri" onclick="editRoom()">Thêm phòng</button>${oTim()}
+      <div class="grid" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
+        ${S.rooms.map(r=>`<div class="card" data-phong="${esc(r.no)}"><span class="key">${esc(r.no)}</span>
+          <label class="tag ${r.thue?'':'no'}" style="display:flex;align-items:center;gap:8px;min-height:2.7rem;margin:6px 0">
+            <input type="checkbox" style="display:inline;width:1.5rem;height:1.5rem;min-height:0;margin:0" ${r.thue?'checked':''} onchange="setThue('${r.id}',this.checked)">
+            ${r.thue?'Đang thuê':'Trống <small>(tích nếu đã có người thuê)</small>'}
+          </label>
+          <div class="big">${vnd(r.gia)}</div>
+          <div class="mute">${people(r)} người đang ở${r.vao?`<br>Vào ở: ${dmy(r.vao)}`:''}${r.coc?`<br>Đã cọc: ${vnd(r.coc)}`:''}</div>
+          <div class="row"><button class="pri" onclick="detail('${r.id}')">Xem chi tiết</button><button onclick="editTenant('${r.id}')">Thêm khách</button></div>
+        </div>`).join('')}
+      </div>
+      ${!S.rooms.length?'<div class="card"><p class="mute">Chưa có phòng nào. Bấm “Thêm phòng” để bắt đầu.</p></div>':''}`;
+  },
+  bill(){
+    const list=billed(month);
+    return `<h1>Chốt sổ và hóa đơn</h1>
+      <label>Tháng chốt số<input type="month" value="${month}" onchange="if(this.value){month=this.value;render()}"></label>
+      ${fontBar()}
+      <button style="width:100%;margin:10px 0" class="${chiChuaThu?'pri':''}" onclick="chiChuaThu=!chiChuaThu;render()">${chiChuaThu?'Hiện tất cả phòng':`Chỉ xem phòng chưa thu (${list.filter(r=>!calc(r,month).paid).length})`}</button>
+      ${oTim()}
+      <div class="bills">${list.filter(r=>!chiChuaThu||!calc(r,month).paid).map(r=>`<div class="card ${calc(r,month).paid?'done':''}" id="row-${r.id}" data-phong="${esc(r.no)}">${cells(r)}</div>`).join('')}</div>
+      <div class="card" id="sums" style="margin-top:10px">${sums()}</div>`;
+  },
+  set(){
+    return `<h1>Cài đặt</h1>
+      ${fontBar()}
+      ${syncBox()}
+      ${chuBox()}
+      <div class="card"><b>Giá điện mặc định</b><div style="margin-top:8px">${tien('dien','Điện<small>(mỗi số, mọi phòng)</small>',S.price.dien)}</div>
+        <button class="pri" onclick="savePrice()">Lưu giá điện</button>
+        <p class="mute">Giá phòng, nước, rác: chỉnh trong “Sửa phòng”. Hóa đơn đã thanh toán giữ nguyên giá cũ.</p>
+      </div>
+      <div class="card"><b>Sao lưu và khôi phục</b>
+        <p class="mute">Nên sao lưu định kỳ sau mỗi đợt thu tiền. File có ảnh CCCD, chỉ cất nơi riêng của gia đình.</p>
+        <button class="pri" onclick="backup()">Sao lưu dữ liệu</button>
+        <label style="margin-top:12px">Khôi phục từ file sao lưu<input type="file" accept=".json,application/json" onchange="restore(this)"></label>
+      </div>`;
+  }
+};
+
+function chuBox(){
+  const c=S.chu||{};
+  return `<div class="card"><b>Thông tin chủ nhà &amp; phiếu thu</b>
+    <p class="mute">Mỗi nhà trọ tự cài đặt tên, số điện thoại, ngân hàng và mật khẩu Wi-Fi riêng.</p>
+    ${field('chu_ten','Tên chủ nhà',c.ten||'')}
+    ${field('chu_sdt','Số điện thoại chủ nhà',c.sdt||'','tel')}
+    ${field('chu_nh','Ngân hàng nhận chuyển khoản',c.nh||'')}
+    ${field('chu_stk','Số tài khoản',c.stk||'')}
+    ${field('chu_ctk','Chủ tài khoản',c.ctk||'')}
+    ${field('chu_wifi','Mật khẩu Wi-Fi (để trống nếu không ghi trên phiếu)',c.wifiPass||'')}
+    <button class="pri" onclick="saveChu()">Lưu thông tin chủ nhà</button>
+  </div>`;
+}
+function saveChu(){
+  S.chu={
+    ten:val('chu_ten')||'Chủ nhà',
+    sdt:val('chu_sdt'),
+    nh:val('chu_nh'),
+    stk:val('chu_stk'),
+    ctk:val('chu_ctk'),
+    wifiPass:val('chu_wifi')
+  };
+  save();render();alert('Đã lưu thông tin chủ nhà.');
+}
+
+function cells(r){
+  const c=calc(r,month);
+  const line=(k,t,v)=>`<div class="money ${k}"><span>${t}</span><b>${v}</b></div>`;
+  return `<div class="row between" style="margin:0"><span class="key">${esc(r.no)}</span><button class="tag ${c.paid?'':'no'}" style="flex:0 0 auto;white-space:nowrap;padding:6px 12px" onclick="pay('${r.id}')">${c.paid?'✓&nbsp;Đã&nbsp;thu':'Chưa&nbsp;thu'}</button></div>
+    <div class="idx"><label>Số cũ<span class="old">${c.cu}</span></label><label>Số mới<input class="new ${c.has&&!c.ok?'err':''}" type="number" inputmode="numeric" placeholder="Nhập" value="${c.moi??''}" ${c.paid?'disabled':''} onchange="setIndex('${r.id}',this.value)"></label></div>
+    <label>Phí dịch vụ chung<small>(mọi phòng như nhau)</small><span style="display:flex;align-items:center;gap:6px"><input type="number" inputmode="numeric" placeholder="Ví dụ 20" value="${c.wifi?c.wifi/1000:''}" ${c.paid?'disabled':''} onchange="setWifi(this.value)"><b>.000 đ</b></span></label>
+    <div class="idx"><label>Ở từ ngày<input type="date" value="${c.tu}" ${c.paid?'disabled':''} onchange="setBill('${r.id}','tu',this.value)"></label><label>Tính đến ngày<input type="date" value="${c.den}" ${c.paid?'disabled':''} onchange="setBill('${r.id}','den',this.value)"></label></div>
+    ${line('phong',c.tinh<30?`Phòng <small>(tính ${c.tinh} ngày)</small>`:'Tiền phòng',vnd(c.phong))}
+    ${line('dien',c.ok?`Điện <small>(${c.kwh} số)</small>`:'Điện',c.ok?vnd(c.dien):'—')}
+    ${line('nuoc',`Nước <small>(${c.n} người)</small>`,vnd(c.nuoc))}
+    ${line('rac','Rác, an ninh',vnd(c.rac))}
+    ${line('nuoc','Phí dịch vụ chung',vnd(c.wifi))}
+    ${line('total','Tổng cộng',c.ok?vnd(c.tong):'—')}
+    ${c.has&&!c.ok?'<p class="tag no">Số mới nhỏ hơn số cũ. Hãy nhập lại.</p>':''}
+    ${c.coc?line('rac','Đã đặt cọc',vnd(c.coc))+`<label style="margin-top:8px"><input type="checkbox" style="display:inline;width:auto;min-height:0" ${c.tru?'checked':''} ${c.paid?'disabled':''} onchange="setBill('${r.id}','tru',this.checked)"> Trừ cọc vào phiếu này <small>(khách trả phòng)</small></label>`:''}
+    ${c.tru?line('total',c.con<0?'Trả lại khách':'Còn phải thu',vnd(Math.abs(c.con))):''}
+    <div class="row"><button class="pri" onclick="receipt('${r.id}')">Sao chép tin nhắn</button></div>`;
+}
+const fontBar=()=>`<div class="row" style="margin-bottom:10px">Cỡ chữ: ${[[16,'Nhỏ'],[19,'Vừa'],[23,'Lớn']].map(([n,t])=>`<button class="${(S.font||19)==n?'pri':''}" onclick="setFont(${n})">${t}</button>`).join('')}</div>`;
+function setFont(n){S.font=n;save();render()}
+function sums(){
+  const c=billed(month).map(r=>calc(r,month)),thieu=c.filter(x=>!x.ok).length;
+  return `<div class="big">Tổng: ${vnd(c.filter(x=>x.ok).reduce((a,x)=>a+x.tong,0))}</div>${thieu?`<div class="mute">Còn ${thieu} phòng chưa có số điện hợp lệ, chưa cộng vào.</div>`:''}`;
+}
+function setBill(id,f,v){const k=month+'_'+id;S.bills[k]={moi:null,...S.bills[k],[f]:v,n:S.bills[k]?.n??people(room(id))};save();$('#row-'+id).innerHTML=cells(room(id));$('#sums').innerHTML=sums()}
+function setWifi(v){S.wifi={...S.wifi,[month]:Math.max(0,Math.round(+v*1000))};save();render()}
+const room=id=>S.rooms.find(r=>r.id===id);
+function setIndex(id,v){const k=month+'_'+id;S.bills[k]={...S.bills[k],moi:v===''?null:Math.max(0,+v)};save();$('#row-'+id).innerHTML=cells(room(id));$('#sums').innerHTML=sums()}
+function pay(id){
+  const r=room(id),c=calc(r,month);if(!c.ok)return alert('Hãy nhập chỉ số điện mới hợp lệ trước.');
+  modal(`<h3>${c.paid?'Bỏ đánh dấu đã thu?':'Đã nhận đủ tiền chưa?'}</h3><p class="big">Phòng ${esc(r.no)}, tháng ${month.slice(5)}/${month.slice(0,4)}</p><p class="total">${c.tru&&c.con<0?'Trả lại khách ':''}${vnd(Math.abs(c.con))}</p><div class="row"><button class="dong" style="flex:1" onclick="dlg.close()">Khoan, quay lại</button><button class="pri" style="flex:1" onclick="confirmPay('${id}')">${c.paid?'Bỏ đánh dấu':'Đúng, đã thu'}</button></div>`);
+}
+function confirmPay(id){
+  const c=calc(room(id),month),k=month+'_'+id;
+  S.bills[k]={...S.bills[k],moi:c.moi,paid:!c.paid,snap:{cu:c.cu,gia:c.gia,n:c.n,vao:c.vao,coc:c.coc,price:{...c.price}}};
+  save();dlg.close();render();
+}
+function receipt(id){
+  const r=room(id),c=calc(r,month);if(!c.ok)return alert('Hãy nhập chỉ số điện mới hợp lệ trước.');
+  const chu=S.chu||{};
+  const bankLines=[
+    chu.nh?`Ngân hàng: ${chu.nh}`:'',
+    chu.stk?`Số tài khoản: ${chu.stk}`:'',
+    chu.ctk?`Chủ tài khoản: ${chu.ctk}`:''
+  ].filter(Boolean);
+  const bankBlock=bankLines.length?`\n\nCHUYỂN KHOẢN\n${bankLines.join('\n')}\nNội dung: Phong ${r.no} thang ${+month.slice(5)}`:'';
+  const wifiBlock=chu.wifiPass?`\nMật khẩu wifi: ${chu.wifiPass}`:'';
+  const ownerLine=(chu.ten||chu.sdt)?`\nChủ nhà: ${[chu.ten,chu.sdt].filter(Boolean).join(' - ')}`:'';
+  const footer=(wifiBlock||ownerLine)?`\n${wifiBlock}${ownerLine}`:'';
+  const t=`PHIẾU THU TIỀN PHÒNG ${r.no}
+Tháng ${month.slice(5)}/${month.slice(0,4)}
+- Tiền phòng: ${vnd(c.phong)}${c.tinh<30?` (tính ${c.tinh} ngày)`:''}${c.vao?`\n- Ngày vào ở: ${dmy(c.vao)}`:''}
+- Tính từ ${dmy(c.tu)} đến ${dmy(c.den)}
+- Tiền điện: ${c.kwh} số × ${vnd(c.price.dien)} = ${vnd(c.dien)} (cũ ${c.cu}, mới ${c.moi})
+- Tiền nước: ${c.n} người × ${vnd(c.price.nuoc)} = ${vnd(c.nuoc)}
+- Rác, an ninh: ${vnd(c.rac)}${c.wifi?`\n- Phí dịch vụ chung: ${vnd(c.wifi)}`:''}
+TỔNG CỘNG: ${vnd(c.tong)}${c.coc?`\nTiền đã đặt cọc: ${vnd(c.coc)}`:''}${c.tru?`\n${c.con<0?'TRẢ LẠI KHÁCH':'CÒN PHẢI THU'}: ${vnd(Math.abs(c.con))}`:''}
+Trạng thái: ${c.paid?'Đã thanh toán':'Chưa thanh toán'}${bankBlock}${footer}`;
+  modal(`<h3>Phiếu thu</h3><textarea id="msg" readonly>${esc(t)}</textarea><div class="row">${sdtPhong(r)?`<p style="width:100%;margin:0">Gửi tới: <b>${esc(sdtPhong(r))}</b></p><button class="pri" onclick="guiZalo('${id}',this)">Sao chép và mở Zalo</button>`:'<p class="tag no">Phòng này chưa có số điện thoại. Thêm ở “Sửa phòng”.</p>'}<button onclick="copyText('#msg',this,'Đã sao chép, dán vào Zalo')">Sao chép tin nhắn</button><button class="dong" onclick="dlg.close()">Đóng</button></div>`);
+}
+const sdtPhong=r=>String(r.zalo||S.tenants.find(t=>t.room===r.id&&t.sdt)?.sdt||'').replace(/[^\d+]/g,'');
+const mo=u=>window.Capacitor?.isNativePlatform()?location.href=u:window.open(u,'_blank');
+async function guiZalo(id,b){await copyText('#msg',b,'Đã sao chép, dán vào Zalo');mo('https://zalo.me/'+sdtPhong(room(id)).replace(/^\+84/,'0'))}
+async function copyStr(text,btn,okLabel='Đã sao chép'){
+  try{await navigator.clipboard.writeText(text);if(btn){const old=btn.textContent;btn.textContent=okLabel;setTimeout(()=>{if(btn.isConnected)btn.textContent=old},2200)}return true}
+  catch{
+    const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();
+    if(ok&&btn){const old=btn.textContent;btn.textContent=okLabel;setTimeout(()=>{if(btn.isConnected)btn.textContent=old},2200)}
+    return ok;
+  }
+}
+async function copyText(sel,b,label){const a=$(sel);if(a)await copyStr(a.value,b,label)}
+
+async function backup(){
+  const name=`nha-tro-${new Date().toLocaleDateString('sv')}.json`,data=JSON.stringify(S),C=window.Capacitor;
+  try{
+    if(C?.isNativePlatform()){const {Filesystem,Share}=C.Plugins;const f=await Filesystem.writeFile({path:name,data,directory:'CACHE',encoding:'utf8'});await Share.share({title:name,files:[f.uri]})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click()}
+  }catch(e){if(!/cancel/i.test(e.message))alert('Chưa sao lưu được. Hãy thử lại.')}
+}
+async function restore(el){
+  const f=el.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d.rooms)||!Array.isArray(d.tenants)||!d.bills||!d.price)throw 0;
+    if(!await hoi(`Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu gồm ${d.rooms.length} phòng, ${d.tenants.length} khách?`))return;
+    S=upgrade(d);await save();alert('Đã khôi phục.');go('home');
+  }catch{alert('File này không phải bản sao lưu nhà trọ.')}finally{el.value=''}
+}
+
+const dlg=$('#dlg');
+function hoi(msg,dongY='Đồng ý',chiBao=false,huy='Không'){
+  const h=$('#hoi');
+  h.innerHTML=`<p class="big" style="font-size:1.12rem">${esc(msg)}</p><div class="row">${chiBao?'':`<button style="flex:1" value="0">${esc(huy)}</button>`}<button class="pri" style="flex:1" value="1">${esc(dongY)}</button></div>`;
+  return new Promise(ok=>{let kq=false;h.querySelectorAll('button').forEach(b=>b.onclick=()=>{kq=b.value==='1';h.close()});h.addEventListener('close',()=>ok(kq),{once:true});h.showModal()});
+}
+window.alert=m=>{hoi(m,'Đã hiểu',true)};
+function modal(h){dlg.innerHTML=h;if(!dlg.open)dlg.showModal()}
+const field=(k,t,v,type='text',extra='')=>`<label>${t}<input id="f_${k}" type="${type}" value="${esc(v)}" ${extra}></label>`;
+const tien=(k,t,v)=>`<label>${t}<span style="display:flex;align-items:center;gap:6px"><input id="f_${k}" type="number" min="0" step="any" inputmode="decimal" style="flex:1;width:auto;min-width:0" value="${v===''?'':v/1000}"><b style="white-space:nowrap">.000 đ</b></span></label>`;
+const nghin=k=>Math.max(0,Math.round(+val(k)*1000));
+const val=k=>$('#f_'+k)?.value.trim()??'';
+
+/* Quản lý phòng & khách */
+function editRoom(id){
+  const r=room(id)||{no:'',gia:1500000,thue:false,nguoi:'',dau:0};
+  modal(`<h3>${id?'Sửa':'Thêm'} phòng</h3>${field('no','Số phòng',r.no)}${tien('gia','Giá phòng<small>(mỗi tháng)</small>',r.gia)}${tien('nuoc','Tiền nước<small>(mỗi người)</small>',r.nuoc??S.price.nuoc)}${tien('rac','Rác, an ninh<small>(mỗi phòng)</small>',r.rac??S.price.rac)}<label>Trạng thái<select id="f_thue"><option value="">Trống</option><option value="1" ${r.thue?'selected':''}>Đang thuê</option></select></label>${field('nguoi','Số người (để trống = tự đếm)',r.nguoi,'number')}${field('dau',`Số điện cũ (bắt đầu) tháng ${+month.slice(5)}`,id?oldIndex(r,month):r.dau,'number')}${field('vao','Ngày bắt đầu vào ở',r.vao||'','date')}${field('zalo','Số Zalo nhận phiếu (trống = số của khách)',r.zalo||'','tel')}${tien('coc','Tiền đã đặt cọc',r.coc||'')}<div class="row"><button class="pri" onclick="saveRoom('${id||''}')">Lưu phòng</button><button class="dong" onclick="dlg.close()">Hủy</button></div>`);
+}
+function saveRoom(id){
+  const no=val('no'),cu=id?oldIndex(room(id),month):null;
+  if(!no||S.rooms.some(r=>r.no===no&&r.id!==id))return alert('Số phòng đang trống hoặc bị trùng.');
+  const d={no,gia:nghin('gia'),nuoc:nghin('nuoc'),rac:nghin('rac'),thue:!!val('thue'),nguoi:val('nguoi')===''?'':Math.max(0,+val('nguoi')),...(!id||+val('dau')!==cu?{dau:Math.max(0,+val('dau')),dauTu:id?month:''}:{}),vao:val('vao'),zalo:val('zalo'),coc:nghin('coc')};
+  id?Object.assign(room(id),d):S.rooms.push({id:uid(),...d});
+  S.rooms.sort((a,b)=>a.no.localeCompare(b.no,'vi',{numeric:true}));
+  save();dlg.close();render();
+}
+async function delRoom(id){
+  if(!await hoi('Xóa phòng cùng khách thuê và hóa đơn của phòng này?','Xóa phòng'))return;
+  S.rooms=S.rooms.filter(r=>r.id!==id);S.tenants=S.tenants.filter(t=>t.room!==id);
+  Object.keys(S.bills).forEach(k=>k.endsWith('_'+id)&&delete S.bills[k]);
+  save();dlg.close();render();
+}
+function setThue(id,v){room(id).thue=v;save();render()}
+function detail(id){
+  const r=room(id);
+  modal(`<span class="key">${esc(r.no)}</span> ${vnd(r.gia)}<div class="row"><button onclick="editRoom('${id}')">Sửa phòng</button><button class="del" onclick="delRoom('${id}')">Xóa phòng</button></div>
+    ${S.tenants.filter(t=>t.room===id).map(t=>`<div class="card" style="margin-top:10px"><b>${esc(t.ten)}</b><div class="mute">SĐT: ${esc(t.sdt)}<br>Ngày sinh: ${esc(dmy(t.ns))}<br>CCCD: ${esc(t.cccd)}<br>Quê quán: ${esc(t.que)}</div><div class="row"><button onclick="editTenant('${id}','${t.id}')">Sửa, xem ảnh CCCD</button><button class="del" onclick="delTenant('${t.id}','${id}')">Xóa khách</button></div></div>`).join('')||'<p>Chưa có khách. Bấm “Thêm khách” để bắt đầu.</p>'}
+    <div class="row cuoi"><button class="pri" onclick="editTenant('${id}')">Thêm khách</button><button class="dong" onclick="dlg.close()">Đóng</button></div>`);
+}
+function editTenant(rid,id){
+  const t=S.tenants.find(t=>t.id===id)||{ten:'',sdt:'',ns:'',cccd:'',que:'',truoc:'',sau:''};photos={truoc:t.truoc,sau:t.sau};
+  modal(`<h3>${id?'Sửa':'Thêm'} khách, phòng ${esc(room(rid).no)}</h3>${field('ten','Họ và tên',t.ten)}${field('sdt','Số điện thoại',t.sdt,'tel')}${field('ns','Ngày sinh',t.ns,'date')}${field('cccd','Số CCCD (12 số)',t.cccd)}${field('que','Quê quán',t.que)}
+    ${[['truoc','Ảnh CCCD mặt trước'],['sau','Ảnh CCCD mặt sau']].map(([k,n])=>`<label>${n}<input type="file" accept="image/*" onchange="pick(this,'${k}')"></label><img id="img_${k}" alt="${n} (chưa có)" ${photos[k]?`src="${photos[k]}"`:''}>`).join('')}
+    <p id="qr" class="mute">Chọn ảnh mặt có mã QR, app tự điền thông tin.</p><div class="row"><button class="pri" onclick="saveTenant('${rid}','${id||''}')">Lưu khách</button><button class="dong" onclick="detail('${rid}')">Quay lại</button></div>`);
+}
+async function docQR(file){
+  const b=await createImageBitmap(file);
+  const ve=(x,y,w,h,max)=>{const t=Math.min(2,max/Math.max(w,h)),c=document.createElement('canvas');c.width=w*t;c.height=h*t;c.getContext('2d').drawImage(b,x,y,w,h,0,0,c.width,c.height);return c};
+  const vung=[ve(0,0,b.width,b.height,2000),ve(b.width/2,0,b.width/2,b.height/2,1200),ve(0,0,b.width,b.height,1000)];
+  if('BarcodeDetector' in window){try{const d=new BarcodeDetector({formats:['qr_code']});for(const c of vung){const m=await d.detect(c);if(m.length)return m[0].rawValue}}catch{}}
+  if(!window.jsQR)await new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';e.onload=ok;e.onerror=no;document.head.append(e)});
+  for(const c of vung){const i=c.getContext('2d').getImageData(0,0,c.width,c.height),m=jsQR(i.data,i.width,i.height);if(m)return m.data}
+  return '';
+}
+async function dienTuCCCD(file){
+  const note=$('#qr');note.className='mute';note.textContent='Đang đọc mã QR trên thẻ…';
+  try{
+    const p=(await docQR(file)).split('|');if(!/^\d{12}$/.test(p[0])||p.length<6)throw 0;
+    const dat=(k,v)=>{if(v)$('#f_'+k).value=v};dat('cccd',p[0]);dat('ten',p[2]);
+    if(/^\d{8}$/.test(p[3]))dat('ns',`${p[3].slice(4)}-${p[3].slice(2,4)}-${p[3].slice(0,2)}`);
+    if(!$('#f_que').value)dat('que',p[5]);
+    note.className='tag';note.textContent='Đã điền từ thẻ. Kiểm tra lại rồi bấm Lưu khách. Ô Quê quán đang lấy địa chỉ thường trú.';
+  }catch{note.className='tag no';note.textContent='Chưa đọc được mã QR. Chụp gần, rõ, không lóa ở mặt có mã QR, hoặc nhập tay.'}
+}
+async function pick(el,k){
+  const f=el.files[0];if(!f)return;
+  try{
+    const b=await createImageBitmap(f),s=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');
+    c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+    photos[k]=c.toDataURL('image/jpeg',.75);$('#img_'+k).src=photos[k];dienTuCCCD(f);
+  }catch{alert('Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG.')}
+}
+function saveTenant(rid,id){
+  const d={ten:val('ten'),sdt:val('sdt'),ns:val('ns'),cccd:val('cccd'),que:val('que'),...photos};
+  if(!d.ten)return alert('Hãy nhập họ và tên.');
+  if(d.cccd&&!/^\d{12}$/.test(d.cccd))return alert('Số CCCD phải gồm đúng 12 chữ số.');
+  id?Object.assign(S.tenants.find(t=>t.id===id),d):S.tenants.push({id:uid(),room:rid,...d});
+  room(rid).thue=true;save();render();detail(rid);
+}
+async function delTenant(id,rid){
+  const t=S.tenants.find(t=>t.id===id);
+  if(!t||!await hoi(`Xóa khách ${t.ten}, cả thông tin và ảnh CCCD?`,'Xóa khách'))return;
+  S.tenants=S.tenants.filter(t=>t.id!==id);save();render();detail(rid);
+}
+function savePrice(){S.price.dien=nghin('dien');save();alert('Đã lưu giá điện.')}
+function go(t){tab=t;tim='';render();if(t==='set'&&M?.token&&!M.needRelogin)refreshHouseMeta(false)}
+function render(){
+  document.documentElement.style.fontSize=(S.font||19)+'px';
+  $('#app').innerHTML=views[tab]();
+  locPhong();
+  $('#nav').innerHTML=[['home','Tổng quan','🏠'],['rooms','Phòng','🚪'],['bill','Hóa đơn','🧾'],['set','Cài đặt','⚙️']].map(([k,n,i])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><span aria-hidden="true">${i}</span>${n}</button>`).join('');
+  updateSyncBar();
+}
+
+/* =====================================================================
+ * TÀI KHOẢN, LIÊN KẾT NHÀ TRỌ & ĐỒNG BỘ ĐA NGƯỜI DÙNG (SUPABASE)
+ * ===================================================================== */
+const J=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+function toRec(s){
+  const o={cfg:{price:s.price,chu:s.chu,v:s.v}};
+  s.rooms.forEach(x=>o['room:'+x.id]=x);
+  s.tenants.forEach(x=>o['tenant:'+x.id]=x);
+  for(const k in s.bills)o['bill:'+k]=s.bills[k];
+  for(const k in s.evn||{})o['evn:'+k]=s.evn[k];
+  for(const k in s.wifi||{})o['wifi:'+k]=s.wifi[k];
+  return o;
+}
+function fromRec(o){
+  const base=blankState();
+  const cfg=o.cfg||{};
+  const s={...base,...cfg,rooms:[],tenants:[],bills:{},evn:{},wifi:{},font:S?.font||19};
+  s.price={...base.price,...(cfg.price||{})};
+  s.chu={...base.chu,...(cfg.chu||{})};
+  if(s.chu.wifiPass===undefined)s.chu.wifiPass=s.chu.sdt==='0949932568'?'@949932568':'';
+  for(const [k,v] of Object.entries(o)){
+    if(k==='cfg'||!v)continue;
+    const i=k.indexOf(':'),t=k.slice(0,i),id=k.slice(i+1);
+    if(t==='room')s.rooms.push(v);
+    if(t==='tenant')s.tenants.push(v);
+    if(t==='bill')s.bills[id]=v;
+    if(t==='evn')s.evn[id]=v;
+    if(t==='wifi')s.wifi[id]=v;
+  }
+  s.rooms.sort((a,b)=>a.no.localeCompare(b.no,'vi',{numeric:true}));
+  s.v=5;
+  return s;
+}
+
+function viErr(raw,status,path=''){
+  const m=String(raw||'');
+  if(/Invalid login credentials/i.test(m))return 'Email hoặc mật khẩu chưa đúng.';
+  if(/User already registered|already been registered/i.test(m))return 'Email này đã được đăng ký. Hãy chuyển sang mục Đăng nhập.';
+  if(/Email not confirmed/i.test(m))return 'Email chưa được xác nhận. Mở hộp thư (cả mục Spam) để bấm xác nhận, hoặc tắt Confirm email trong Supabase.';
+  if(/Password should be at least|weak_password/i.test(m))return 'Mật khẩu phải có ít nhất 6 ký tự.';
+  if(/Unable to validate email|invalid email/i.test(m))return 'Địa chỉ email chưa đúng định dạng.';
+  if(/rate limit|over_email_send_rate_limit/i.test(m)||status===429)return 'Bạn thao tác quá nhanh. Vui lòng đợi vài phút rồi thử lại.';
+  if(/Could not find the function|relation .* does not exist|schema cache/i.test(m)||(status===404&&path.includes('/rpc/')))
+    return 'Máy chủ Supabase chưa được cài bảng đa tài khoản. Hãy chạy file supabase-setup.sql trong SQL Editor của Supabase.';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'Không kết nối được mạng. Hãy kiểm tra Wi-Fi hoặc 4G.';
+  if(/JWT expired|Invalid Refresh Token|Refresh Token Not Found/i.test(m)||status===401)
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  if(/signup_disabled|Signups not allowed/i.test(m))
+    return 'Máy chủ đang tắt chức năng tự đăng ký. Vào Supabase -> Authentication -> bật Allow new users to sign up.';
+  if(/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(m))return m;
+  return m||'Có lỗi xảy ra. Vui lòng thử lại.';
+}
+
+async function sbFetch(url,key,path,opt={},token=''){
+  const cleanUrl=url.replace(/\/+(rest\/v1\/?)?$/,'');
+  let r;
+  try{
+    r=await fetch(cleanUrl+path,{
+      ...opt,
+      headers:{
+        apikey:key,
+        'Content-Type':'application/json',
+        ...(token?{Authorization:'Bearer '+token}:{}),
+        ...opt.headers
+      }
+    });
+  }catch(e){
+    const err=new Error(viErr(e.message,0,path));err.status=0;throw err;
+  }
+  const text=await r.text();
+  let json=null;try{json=text?JSON.parse(text):null}catch{}
+  if(!r.ok){
+    const raw=json?.msg||json?.error_description||json?.message||json?.error||text||('HTTP '+r.status);
+    const err=new Error(viErr(raw,r.status,path));
+    err.status=r.status;err.raw=raw;
+    throw err;
+  }
+  return json;
+}
+async function api(path,opt={}){
+  if(!M?.url||!M?.key)throw new Error('Chưa cấu hình máy chủ Supabase.');
+  const useTok=M.token&&!path.startsWith('/auth/v1/token')&&!path.startsWith('/auth/v1/signup')&&!path.startsWith('/auth/v1/recover');
+  return sbFetch(M.url,M.key,path,opt,useTok?M.token:'');
+}
+async function rpc(fn,body={}){
+  return api('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(body)});
+}
+function applySession(sess,target){
+  target.token=sess.access_token;
+  target.refresh=sess.refresh_token;
+  target.het=Date.now()+((sess.expires_in||3600)-60)*1000;
+  if(sess.user){
+    target.userId=sess.user.id||target.userId;
+    target.email=(sess.user.email||target.email||'').toLowerCase();
+    target.displayName=sess.user.user_metadata?.display_name||target.displayName||target.email.split('@')[0];
+  }
+  target.needRelogin=false;
+}
+async function ensureToken(m=M){
+  if(!m?.token)throw new Error('Chưa đăng nhập.');
+  if(Date.now()<m.het)return;
+  if(!m.refresh){m.needRelogin=true;await store.save(m,'sync');throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')}
+  try{
+    const d=await sbFetch(m.url,m.key,'/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:m.refresh})});
+    applySession(d,m);
+    await store.save(m,'sync');
+  }catch(e){
+    if(e.status===400||e.status===401){m.needRelogin=true;await store.save(m,'sync');status('Phiên đăng nhập đã hết hạn. Chạm để đăng nhập lại.','warn');render()}
+    throw e;
+  }
+}
+
+/* Trạng thái thanh đồng bộ trên cùng */
+function status(t,kind='ok'){
+  syncText=t;syncState=kind;updateSyncBar();
+}
+function updateSyncBar(){
+  const el=$('#sync'),tx=$('#syncText');if(!el||!tx)return;
+  if(!M?.token){
+    el.className='sync-bar';
+    tx.textContent=pendingInvite?`Có lời mời mã ${fmtCode(pendingInvite)} · Chạm để liên kết`:'Đang dùng trên máy này · Chạm để đăng nhập & đồng bộ';
+    return;
+  }
+  if(M.needRelogin){
+    el.className='sync-bar warn';
+    tx.textContent=syncText||'Phiên đăng nhập đã hết hạn · Chạm để đăng nhập lại';
+    return;
+  }
+  if(!M.houseId){
+    el.className='sync-bar warn';
+    tx.textContent='Đã đăng nhập · Chạm để tạo hoặc tham gia nhà trọ';
+    return;
+  }
+  el.className='sync-bar '+syncState;
+  const label=M.houseName?M.houseName+' · ':'';
+  tx.textContent=label+(syncText||'Sẵn sàng đồng bộ');
+}
+function onSyncBarClick(){
+  if(!M?.token||M.needRelogin)return openAuth(pendingInvite?'register':'login');
+  if(!M.houseId)return openHouseSetup();
+  go('set');
+}
+
+/* Tải danh sách nhà trọ & thành viên */
+async function refreshHouseMeta(rerender=true){
+  if(!M?.token||M.needRelogin)return;
+  try{
+    await ensureToken();
+    const list=await rpc('my_houses');
+    myHouses=Array.isArray(list)?list:[];
+    if(M.houseId){
+      const cur=myHouses.find(h=>h.id===M.houseId);
+      if(cur){
+        M.houseName=cur.name;M.inviteCode=cur.invite_code;M.role=cur.role;
+        await store.save(M,'sync');
+        const mem=await api(`/rest/v1/house_members?select=user_id,email,display_name,role,joined_at&house_id=eq.${encodeURIComponent(M.houseId)}&order=role.desc,joined_at.asc`);
+        houseMembers=Array.isArray(mem)?mem:[];
+      }else{
+        M.on=false;M.houseId='';M.houseName='';M.inviteCode='';M.role='';M.base={};M.since='';
+        houseMembers=[];await store.save(M,'sync');
+        status('Bạn không còn là thành viên của nhà trọ trước đó.','warn');
+      }
+    }
+    if(rerender&&tab==='set')render();
+    updateSyncBar();
+  }catch{}
+}
+
+/* Đồng bộ dữ liệu từng dòng (tránh 2 máy sửa khác chỗ đè nhau) */
+async function pull(since,houseId){
+  const all=[];
+  for(let off=0;;off+=200){
+    const q=since?'&updated_at=gt.'+encodeURIComponent(new Date(Date.parse(since)-60000).toISOString()):'';
+    const p=await api(`/rest/v1/nhatro_data?select=id,data,updated_at&house_id=eq.${encodeURIComponent(houseId)}&order=updated_at,id&limit=200&offset=${off}${q}`);
+    all.push(...p);
+    if(p.length<200)return all;
+  }
+}
+const isEditing=()=>dlg.open||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+
+async function sync(force=false){
+  if(!M?.on||!M?.houseId||!M?.token||M.needRelogin)return;
+  if(busy){syncPending=true;return}
+  busy=true;syncPending=false;
+  const m=M;
+  if(force)status('Đang đồng bộ…','busy');
+  try{
+    await ensureToken(m);
+    const rows=await pull(m.since,m.houseId);
+    if(M!==m)return;
+    if(!force&&isEditing()){syncPending=true;return}
+    const truoc=J(toRec(S)),local=toRec(S);
+    for(const {id,data,updated_at} of rows){
+      const l=local[id],b=m.base[id]?JSON.parse(m.base[id]):undefined;
+      if(J(l)===J(b)){data?local[id]=data:delete local[id]}
+      else if(!data)delete local[id];
+      else if(l){
+        const x={...data};
+        for(const k of new Set([...Object.keys(l),...Object.keys(b||{})]))if(J(l[k])!==J(b?.[k]))x[k]=l[k];
+        local[id]=x;
+      }
+      data?m.base[id]=J(data):delete m.base[id];
+      if(!m.since||Date.parse(updated_at)>Date.parse(m.since))m.since=updated_at;
+    }
+    const doi=J(local)!==truoc;
+    if(doi){S=fromRec(local);await store.save(S);if(!isEditing())render()}
+    const now2=toRec(S);
+    const dirty=[...new Set([...Object.keys(now2),...Object.keys(m.base)])]
+      .filter(k=>J(now2[k])!==m.base[k])
+      .map(k=>({house_id:m.houseId,id:k,data:now2[k]??null}));
+    for(let i=0;i<dirty.length;i+=20){
+      const part=dirty.slice(i,i+20);
+      await api('/rest/v1/nhatro_data?on_conflict=house_id,id',{
+        method:'POST',
+        headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+        body:JSON.stringify(part)
+      });
+      part.forEach(x=>x.data?m.base[x.id]=J(x.data):delete m.base[x.id]);
+    }
+    await store.save(m,'sync');
+    status('Đã đồng bộ lúc '+new Date().toLocaleTimeString('vi-VN'),'ok');
+  }catch(e){
+    if(e.status===401||e.status===403){
+      await refreshHouseMeta(true);
+    }
+    status(m.needRelogin?'Phiên đăng nhập đã hết hạn. Chạm để đăng nhập lại.':'Chưa đồng bộ được. Kiểm tra mạng; dữ liệu vẫn lưu trên máy này.',m.needRelogin?'warn':'err');
+  }finally{
+    busy=false;
+    if(syncPending&&M?.on&&!M.needRelogin){
+      setTimeout(()=>{if(!isEditing())sync()},1200);
+    }
+  }
+}
+
+/* Kích hoạt đồng bộ với 1 nhà trọ đã chọn / vừa tạo / vừa tham gia */
+async function attachHouse(house,mode='auto'){
+  const rows=await pull('',house.id);
+  const live=rows.filter(x=>x.data);
+  let nextBase={};
+  let nextSince=rows.length?rows.at(-1).updated_at:'';
+  if(mode==='upload'){
+    /* Giữ dữ liệu hiện có trên máy và đẩy lên nhà trọ mới */
+    nextBase={};nextSince='';
+  }else if(mode==='blank'){
+    S=blankState();await store.save(S);nextBase={};nextSince='';
+  }else if(mode==='sample'){
+    S=mock();await store.save(S);nextBase={};nextSince='';
+  }else if(live.length){
+    /* Nhà trọ trên mạng đã có dữ liệu */
+    if(hasRealData()&&M.houseId!==house.id){
+      const ok=await hoi(`Nhà trọ “${house.name}” đã có dữ liệu trên mạng. Tải dữ liệu đó về và THAY thế dữ liệu đang hiển thị trên máy này? (Nếu muốn giữ bản trên máy, hãy Sao lưu trước ở Cài đặt.)`,'Tải về & đồng bộ',false,'Hủy');
+      if(!ok)return false;
+    }
+    S=fromRec(Object.fromEntries(live.map(x=>[x.id,x.data])));
+    live.forEach(x=>nextBase[x.id]=J(x.data));
+    await store.save(S);
+  }else{
+    /* Nhà trọ trên mạng đang trống */
+    if(hasRealData()){
+      const up=await hoi(`Nhà trọ “${house.name}” chưa có dữ liệu trên mạng. Đưa dữ liệu hiện có trên máy này (${S.rooms.length} phòng, ${S.tenants.length} khách) lên làm dữ liệu chung?`,'Đưa lên chung',false,'Để trống');
+      if(!up){S=blankState();await store.save(S)}
+    }else{
+      S=blankState();await store.save(S);
+    }
+  }
+  M.houseId=house.id;
+  M.houseName=house.name;
+  M.inviteCode=house.invite_code;
+  M.role=house.role||'member';
+  M.base=nextBase;
+  M.since=nextSince;
+  M.on=true;
+  pendingInvite='';
+  try{sessionStorage.removeItem('nhatro_invite')}catch{}
+  await store.save(M,'sync');
+  await refreshHouseMeta(false);
+  render();
+  await sync(true);
+  return true;
+}
+
+/* Giao diện hộp thoại Đăng nhập / Đăng ký / Quên mật khẩu */
+function togglePw(id,btn){
+  const inp=$('#'+id);if(!inp)return;
+  const show=inp.type==='password';inp.type=show?'text':'password';btn.textContent=show?'Ẩn':'Hiện';
+}
+function openAuth(mode='login',msg='',isErr=false){
+  authMode=mode;
+  authErr=isErr?msg:'';
+  authOk=!isErr?msg:'';
+  pendingServer={url:M?.url||SB_DEFAULT_URL,key:M?.key||SB_DEFAULT_KEY};
+  renderAuthModal();
+}
+function switchAuthMode(mode){
+  authMode=mode;authErr='';authOk='';
+  renderAuthModal();
+}
+function renderAuthModal(){
+  const m=authMode;
+  const invNote=pendingInvite?`<div class="form-msg info">Bạn đang mở lời mời vào nhà trọ mã <b style="white-space:nowrap">${esc(fmtCode(pendingInvite))}</b>. Hoàn tất ${m==='login'?'đăng nhập':'đăng ký'} để tự động liên kết.</div>`:'';
+  const msgBox=(authErr?`<div class="form-msg err">${esc(authErr)}</div>`:'')+(authOk?`<div class="form-msg ok">${esc(authOk)}</div>`:'');
+  const formHtml=m==='login'?`
+    <form onsubmit="submitLogin(event)">
+      <label>Email<input id="a_email" type="email" autocomplete="email" autocapitalize="off" required value="${esc(M?.email||'')}" placeholder="ten@gmail.com"></label>
+      <label>Mật khẩu<div class="pw-wrap"><input id="a_pass" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu"><button type="button" class="pw-toggle" onclick="togglePw('a_pass',this)">Hiện</button></div></label>
+      <button type="submit" class="pri w100" id="a_btn">Đăng nhập</button>
+      <div class="row between" style="margin-top:10px">
+        <button type="button" style="border:0;background:none;color:var(--main);padding:4px;min-height:0;font-size:.85rem" onclick="switchAuthMode('forgot')">Quên mật khẩu?</button>
+        <button type="button" style="border:0;background:none;color:var(--main);padding:4px;min-height:0;font-size:.85rem" onclick="switchAuthMode('register')">Chưa có tài khoản?</button>
+      </div>
+    </form>`:
+  m==='register'?`
+    <form onsubmit="submitRegister(event)">
+      <label>Tên của bạn<input id="a_name" type="text" autocomplete="name" required placeholder="Ví dụ: Chú Sơn, Cô Thụy, Anh Minh"></label>
+      <label>Email<input id="a_email" type="email" autocomplete="email" autocapitalize="off" required placeholder="ten@gmail.com"></label>
+      <label>Mật khẩu <small>(tối thiểu 6 ký tự)</small><div class="pw-wrap"><input id="a_pass" type="password" autocomplete="new-password" minlength="6" required placeholder="Tạo mật khẩu"><button type="button" class="pw-toggle" onclick="togglePw('a_pass',this)">Hiện</button></div></label>
+      <label>Nhập lại mật khẩu<input id="a_pass2" type="password" autocomplete="new-password" minlength="6" required placeholder="Gõ lại mật khẩu"></label>
+      <label>Mã mời nhà trọ <small>(nếu được người nhà chia sẻ; chủ nhà mới thì để trống)</small><input id="a_code" class="code-inp" maxlength="12" value="${esc(fmtCode(pendingInvite))}" placeholder="Ví dụ: K7M9-P2WX"></label>
+      <button type="submit" class="pri w100" id="a_btn">Tạo tài khoản</button>
+    </form>`:
+  `
+    <form onsubmit="submitForgot(event)">
+      <p class="mute">Nhập email đã đăng ký, hệ thống sẽ gửi liên kết đặt lại mật khẩu vào hộp thư của bạn.</p>
+      <label>Email<input id="a_email" type="email" autocomplete="email" autocapitalize="off" required value="${esc(M?.email||'')}" placeholder="ten@gmail.com"></label>
+      <button type="submit" class="pri w100" id="a_btn">Gửi liên kết đặt lại mật khẩu</button>
+    </form>`;
+
+  modal(`
+    <div class="row between" style="margin:0;flex-wrap:nowrap"><h3 style="margin:0">Tài khoản đồng bộ</h3><button type="button" style="flex:0 0 auto;min-height:2.1rem;padding:4px 12px;white-space:nowrap" onclick="dlg.close()">Đóng</button></div>
+    <p class="mute" style="margin:4px 0 0">Dữ liệu mỗi nhà trọ được tách riêng hoàn toàn. Chỉ những người trong cùng nhà trọ mới xem và sửa được.</p>
+    <div class="auth-tabs">
+      <button type="button" class="${m==='login'?'on':''}" onclick="switchAuthMode('login')">Đăng nhập</button>
+      <button type="button" class="${m==='register'?'on':''}" onclick="switchAuthMode('register')">Đăng ký</button>
+      <button type="button" class="${m==='forgot'?'on':''}" onclick="switchAuthMode('forgot')">Quên MK</button>
+    </div>
+    ${invNote}${msgBox}${formHtml}
+    <details style="margin-top:14px"><summary>Máy chủ Supabase (nâng cao)</summary>
+      <p class="mute">Đã cấu hình sẵn. Chỉ sửa khi bạn muốn dùng dự án Supabase riêng.</p>
+      <label>Project URL<input id="a_url" type="url" autocapitalize="off" value="${esc(pendingServer.url)}"></label>
+      <label>Publishable / anon key<input id="a_key" type="text" autocapitalize="off" value="${esc(pendingServer.key)}"></label>
+      <button type="button" onclick="copySql(this)">Sao chép SQL cài đặt Supabase</button>
+    </details>
+  `);
+}
+function readServerFromModal(){
+  const u=($('#a_url')?.value.trim()||pendingServer.url||SB_DEFAULT_URL).replace(/\/+(rest\/v1\/?)?$/,'');
+  const k=$('#a_key')?.value.trim()||pendingServer.key||SB_DEFAULT_KEY;
+  if(!u.startsWith('https://'))throw new Error('Địa chỉ máy chủ Supabase phải bắt đầu bằng https://');
+  pendingServer={url:u,key:k};
+  return pendingServer;
+}
+function setAuthBusy(on,label){
+  const b=$('#a_btn');if(!b)return;b.disabled=on;if(label)b.textContent=label;
+}
+
+async function submitLogin(e){
+  e.preventDefault();authErr='';authOk='';
+  try{
+    const {url,key}=readServerFromModal();
+    const email=($('#a_email').value||'').trim().toLowerCase();
+    const password=$('#a_pass').value;
+    setAuthBusy(true,'Đang đăng nhập…');
+    const sess=await sbFetch(url,key,'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
+    const prevSame=M&&M.email===email&&M.url===url;
+    M={url,key,email,userId:'',displayName:'',token:'',refresh:'',het:0,on:false,needRelogin:false,
+      houseId:prevSame?M.houseId||'':'',houseName:prevSame?M.houseName||'':'',inviteCode:prevSame?M.inviteCode||'':'',role:prevSame?M.role||'':'',
+      base:prevSame?M.base||{}:{},since:prevSame?M.since||'':''};
+    applySession(sess,M);
+    await store.save(M,'sync');
+    if(pendingInvite){
+      await handleJoinByCode(pendingInvite);
+      return;
+    }
+    await refreshHouseMeta(false);
+    if(M.houseId&&myHouses.some(h=>h.id===M.houseId)){
+      M.on=true;await store.save(M,'sync');dlg.close();render();await sync(true);return;
+    }
+    if(myHouses.length===1){
+      await attachHouse(myHouses[0],'auto');dlg.close();return;
+    }
+    openHouseSetup();
+  }catch(err){
+    authErr=err.message||'Không đăng nhập được.';
+    renderAuthModal();
+  }
+}
+
+async function submitRegister(e){
+  e.preventDefault();authErr='';authOk='';
+  try{
+    const {url,key}=readServerFromModal();
+    const displayName=($('#a_name').value||'').trim();
+    const email=($('#a_email').value||'').trim().toLowerCase();
+    const pass=$('#a_pass').value,pass2=$('#a_pass2').value;
+    const code=normCode($('#a_code').value);
+    if(!displayName)throw new Error('Hãy nhập tên của bạn.');
+    if(pass.length<6)throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
+    if(pass!==pass2)throw new Error('Hai lần nhập mật khẩu chưa khớp.');
+    if(code){pendingInvite=code;try{sessionStorage.setItem('nhatro_invite',code)}catch{}}
+    setAuthBusy(true,'Đang tạo tài khoản…');
+    const res=await sbFetch(url,key,'/auth/v1/signup',{
+      method:'POST',
+      body:JSON.stringify({email,password:pass,data:{display_name:displayName}})
+    });
+    const sess=res?.access_token?res:res?.session;
+    if(!sess?.access_token){
+      /* Trường hợp Supabase bật Confirm email */
+      authMode='login';
+      authOk='Đã tạo tài khoản thành công! Hãy mở hộp thư email (kiểm tra cả mục Spam) để bấm xác nhận, sau đó quay lại Đăng nhập.';
+      M={...(M||{}),url,key,email};
+      renderAuthModal();
+      return;
+    }
+    M={url,key,email,userId:'',displayName,token:'',refresh:'',het:0,on:false,needRelogin:false,houseId:'',houseName:'',inviteCode:'',role:'',base:{},since:''};
+    applySession(sess,M);
+    await store.save(M,'sync');
+    if(code){
+      await handleJoinByCode(code);
+      return;
+    }
+    openHouseSetup();
+  }catch(err){
+    authErr=err.message||'Không tạo được tài khoản.';
+    renderAuthModal();
+  }
+}
+
+async function submitForgot(e){
+  e.preventDefault();authErr='';authOk='';
+  try{
+    const {url,key}=readServerFromModal();
+    const email=($('#a_email').value||'').trim().toLowerCase();
+    setAuthBusy(true,'Đang gửi…');
+    const redirectTo=location.href.split('#')[0].split('?')[0];
+    await sbFetch(url,key,'/auth/v1/recover',{method:'POST',body:JSON.stringify({email,redirect_to:redirectTo})});
+    authOk='Đã gửi liên kết đặt lại mật khẩu tới '+email+'. Hãy kiểm tra hộp thư (kể cả Spam/Quảng cáo).';
+    renderAuthModal();
+  }catch(err){
+    authErr=err.message||'Chưa gửi được email đặt lại mật khẩu.';
+    renderAuthModal();
+  }
+}
+
+/* Liên kết nhà trọ: tạo mới / tham gia bằng mã mời / chọn nhà trọ có sẵn */
+async function openHouseSetup(forceChoice=false){
+  if(!M?.token||M.needRelogin)return openAuth('login');
+  modal(`<h3>Đang tải nhà trọ…</h3><p class="mute">Vui lòng đợi trong giây lát.</p>`);
+  try{
+    await ensureToken();
+    const list=await rpc('my_houses');
+    myHouses=Array.isArray(list)?list:[];
+  }catch(err){
+    modal(`<h3>Chưa kết nối được máy chủ</h3><div class="form-msg err">${esc(err.message)}</div><div class="row"><button class="pri" onclick="openHouseSetup()">Thử lại</button><button onclick="openAuth('login')">Cấu hình / Đăng nhập lại</button><button class="dong" onclick="dlg.close()">Đóng</button></div>`);
+    return;
+  }
+  const existingHtml=myHouses.length?`
+    <h4>Nhà trọ của bạn</h4>
+    ${myHouses.map(h=>`<button type="button" class="house-pick ${M.houseId===h.id?'on':''}" onclick="selectHouse('${h.id}')">
+      <div><b>${esc(h.name)}</b><small class="mute">${h.member_count} thành viên · Mã ${esc(fmtCode(h.invite_code))}</small></div>
+      <span class="badge ${h.role==='owner'?'owner':''}">${h.role==='owner'?'Chủ nhà':'Thành viên'}</span>
+    </button>`).join('')}
+    <hr class="split">`:'';
+
+  const joinFirst=!!pendingInvite;
+  const joinCard=`
+    <div class="card" style="background:#fafcfc;margin:0 0 10px">
+      <h4 style="margin-top:0">Tham gia nhà trọ có sẵn</h4>
+      <p class="mute" style="margin-top:0">Nhập mã mời 8 ký tự do chủ nhà gửi qua Zalo để dùng chung dữ liệu.</p>
+      <input id="h_code" class="code-inp w100" maxlength="12" value="${esc(fmtCode(pendingInvite))}" placeholder="VD: K7M9-P2WX" style="margin-bottom:8px">
+      <button type="button" class="pri w100" onclick="handleJoinByCode($('#h_code').value)">Tham gia &amp; đồng bộ</button>
+    </div>`;
+  const createCard=`
+    <div class="card" style="background:#fafcfc;margin:0 0 10px">
+      <h4 style="margin-top:0">Tạo nhà trọ mới</h4>
+      <p class="mute" style="margin-top:0">Dành cho chủ nhà bắt đầu sổ quản lý riêng và lấy mã mời chia sẻ cho gia đình.</p>
+      <label>Tên nhà trọ<input id="h_name" type="text" placeholder="Ví dụ: Nhà trọ Cô Chú Sơn Thụy"></label>
+      <button type="button" class="${joinFirst?'soft':'pri'} w100" onclick="handleCreateHouse()">Tạo nhà trọ mới</button>
+    </div>`;
+
+  modal(`
+    <div class="row between" style="margin:0;flex-wrap:nowrap"><h3 style="margin:0">Liên kết nhà trọ</h3><button type="button" style="flex:0 0 auto;min-height:2.1rem;padding:4px 12px;white-space:nowrap" onclick="dlg.close()">Đóng</button></div>
+    <p class="mute" style="margin:4px 0 8px">Tài khoản: <b>${esc(M.email)}</b></p>
+    <div id="h_msg"></div>
+    ${existingHtml}
+    ${joinFirst?joinCard+createCard:createCard+joinCard}
+    <div class="row"><button type="button" class="del w100" onclick="logout()">Đăng xuất tài khoản này</button></div>
+  `);
+}
+
+function showHouseErr(msg){const e=$('#h_msg');if(e)e.innerHTML=`<div class="form-msg err">${esc(msg)}</div>`;else alert(msg)}
+
+async function selectHouse(id){
+  const h=myHouses.find(x=>x.id===id);if(!h)return;
+  try{
+    if(await attachHouse(h,'auto'))dlg.close();
+  }catch(err){showHouseErr(err.message)}
+}
+
+async function handleCreateHouse(){
+  const name=($('#h_name')?.value||'').trim();
+  if(!name)return showHouseErr('Hãy nhập tên nhà trọ.');
+  try{
+    await ensureToken();
+    const house=await rpc('create_house',{p_name:name,p_display_name:M.displayName||''});
+    house.role='owner';
+    let mode='blank';
+    if(hasRealData()){
+      const up=await hoi(`Bạn muốn đưa dữ liệu hiện có trên máy này (${S.rooms.length} phòng, ${S.tenants.length} khách) lên “${house.name}”?`,'Đưa dữ liệu lên',false,'Bắt đầu trống');
+      mode=up?'upload':'blank';
+    }else{
+      const demo=await hoi(`Đã tạo nhà trọ “${house.name}”. Bạn muốn bắt đầu sổ trống hay tạo 5 phòng mẫu để dùng thử?`,'Bắt đầu trống',false,'Tạo 5 phòng mẫu');
+      mode=demo?'blank':'sample';
+    }
+    await attachHouse(house,mode);
+    dlg.close();
+    go('set');
+    alert(`Đã tạo nhà trọ “${house.name}”!\nMã mời dùng chung: ${fmtCode(house.invite_code)}\nBạn có thể gửi mã này cho người nhà trong mục Cài đặt.`);
+  }catch(err){showHouseErr(err.message)}
+}
+
+async function handleJoinByCode(rawCode){
+  const code=normCode(rawCode);
+  if(code.length<6)return showHouseErr('Vui lòng nhập đủ mã mời (ví dụ: K7M9-P2WX).');
+  try{
+    await ensureToken();
+    const house=await rpc('join_house_by_code',{p_code:code,p_display_name:M.displayName||''});
+    house.role=house.owner_id===M.userId?'owner':'member';
+    const ok=await attachHouse(house,'auto');
+    if(ok){dlg.close();go('home');alert(`Đã liên kết với nhà trọ “${house.name}”! Dữ liệu sẽ tự động đồng bộ giữa các máy.`)}
+  }catch(err){
+    if($('#h_msg'))showHouseErr(err.message);
+    else{openHouseSetup();setTimeout(()=>showHouseErr(err.message),50)}
+  }
+}
+
+/* Đổi tên nhà trọ, đổi mã mời, chia sẻ & quản lý thành viên */
+async function renameHousePrompt(){
+  if(!M?.houseId)return;
+  modal(`<h3>Đổi tên nhà trọ</h3><label>Tên mới<input id="f_hname" type="text" value="${esc(M.houseName||'')}"></label><div class="row"><button class="pri" style="flex:1" onclick="doRenameHouse()">Lưu tên</button><button class="dong" style="flex:1" onclick="dlg.close()">Hủy</button></div>`);
+}
+async function doRenameHouse(){
+  const name=val('hname');if(!name)return alert('Tên nhà trọ không được để trống.');
+  try{
+    await ensureToken();
+    const h=await rpc('rename_house',{p_house_id:M.houseId,p_name:name});
+    M.houseName=h.name;await store.save(M,'sync');await refreshHouseMeta(true);dlg.close();
+  }catch(err){alert(err.message)}
+}
+async function rotateCode(){
+  if(!await hoi('Đổi mã mời mới? Mã cũ sẽ hết hiệu lực ngay (những người đã tham gia vẫn dùng bình thường).','Đổi mã mới'))return;
+  try{
+    await ensureToken();
+    const c=await rpc('rotate_invite_code',{p_house_id:M.houseId});
+    M.inviteCode=c;await store.save(M,'sync');await refreshHouseMeta(true);
+    alert('Đã đổi mã mời mới: '+fmtCode(c));
+  }catch(err){alert(err.message)}
+}
+function inviteLink(){
+  const base=location.protocol.startsWith('http')?location.origin+location.pathname:'';
+  return base?`${base}?moi=${normCode(M.inviteCode)}`:'';
+}
+async function shareInviteZalo(btn){
+  const code=fmtCode(M.inviteCode);
+  const link=inviteLink();
+  const msg=`Mời bạn dùng chung sổ quản lý nhà trọ “${M.houseName}”.\nMã mời: ${code}${link?`\nMở nhanh: ${link}`:''}\nCách dùng: Mở app -> Đăng ký tài khoản (hoặc Đăng nhập) -> nhập mã mời trên là đồng bộ chung được ngay!`;
+  await copyStr(msg,btn,'Đã sao chép lời mời');
+  alert('Đã sao chép tin nhắn mời! Hãy dán vào nhóm hoặc tin nhắn Zalo cho người nhà.');
+}
+async function removeMember(userId,label){
+  const isSelf=userId===M.userId;
+  const ok=await hoi(isSelf?`Rời khỏi nhà trọ “${M.houseName}”? Bạn sẽ không còn đồng bộ dữ liệu của nhà trọ này.`:`Xóa “${label}” khỏi nhà trọ “${M.houseName}”?`,isSelf?'Rời nhà trọ':'Xóa thành viên');
+  if(!ok)return;
+  try{
+    await ensureToken();
+    await rpc('remove_house_member',{p_house_id:M.houseId,p_user_id:userId});
+    if(isSelf){
+      const wipe=await hoi('Xóa dữ liệu nhà trọ này khỏi máy? (Nên chọn Xóa để bảo vệ ảnh CCCD khách.)','Xóa khỏi máy',false,'Giữ lại');
+      M.on=false;M.houseId='';M.houseName='';M.inviteCode='';M.role='';M.base={};M.since='';
+      houseMembers=[];await store.save(M,'sync');
+      if(wipe){S=blankState();await store.save(S)}
+      await refreshHouseMeta(false);render();
+      alert('Đã rời nhà trọ.');
+    }else{
+      await refreshHouseMeta(true);
+      alert('Đã xóa thành viên. Nên bấm “Đổi mã” nếu không muốn người đó tham gia lại.');
+    }
+  }catch(err){alert(err.message)}
+}
+async function logout(){
+  const ok=await hoi('Đăng xuất tài khoản trên máy này?','Đăng xuất');
+  if(!ok)return;
+  let wipe=false;
+  if(hasRealData()){
+    wipe=await hoi('Bạn có muốn xóa dữ liệu nhà trọ khỏi máy này để bảo mật (khuyên dùng nếu máy dùng chung)?','Xóa khỏi máy',false,'Giữ trên máy');
+  }
+  M=null;myHouses=[];houseMembers=[];
+  await store.save(null,'sync');
+  if(wipe){S=blankState();await store.save(S)}
+  if(dlg.open)dlg.close();
+  status('','off');render();
+}
+
+/* Hộp Tài khoản & Chia sẻ trong tab Cài đặt */
+function syncBox(){
+  if(!M?.token){
+    return `<div class="card"><b>Tài khoản &amp; đồng bộ nhiều máy</b>
+      <p class="mute">Đăng nhập hoặc tạo tài khoản để sao lưu lên mây và chia sẻ cho vợ/chồng, người nhà cùng quản lý trên nhiều điện thoại. Mỗi chủ trọ khác nhau có dữ liệu riêng, hoàn toàn bảo mật.</p>
+      ${pendingInvite?`<div class="form-msg info">Đang có mã mời <b>${esc(fmtCode(pendingInvite))}</b> chờ liên kết.</div>`:''}
+      <div class="row">
+        <button class="pri" style="flex:1" onclick="openAuth('login')">Đăng nhập</button>
+        <button class="soft" style="flex:1" onclick="openAuth('register')">Tạo tài khoản mới</button>
+      </div>
+      <details style="margin-top:12px"><summary>Hướng dẫn cho người tự dựng máy chủ riêng</summary>
+        <ol class="step-list">
+          <li>Mở <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">supabase.com</a>, tạo dự án (chọn Singapore).</li>
+          <li>Vào <b>SQL Editor</b>, dán file <code>supabase-setup.sql</code> và bấm <b>Run</b>.</li>
+          <li>Vào <b>Authentication → Sign In / Providers → Email</b>: bật <b>Allow new users to sign up</b> và tắt <b>Confirm email</b> (nếu muốn đăng ký xong dùng ngay).</li>
+          <li>Bấm Đăng nhập → mở mục “Máy chủ Supabase (nâng cao)” để dán URL &amp; key dự án của bạn.</li>
+        </ol>
+        <button type="button" onclick="copySql(this)">Sao chép SQL cài đặt Supabase</button>
+      </details>
+    </div>`;
+  }
+  if(M.needRelogin){
+    return `<div class="card"><b>Tài khoản &amp; đồng bộ</b>
+      <div class="form-msg err">Phiên đăng nhập của <b>${esc(M.email)}</b> đã hết hạn. Hãy đăng nhập lại để tiếp tục đồng bộ.</div>
+      <div class="row"><button class="pri" style="flex:1" onclick="openAuth('login')">Đăng nhập lại</button><button class="del" onclick="logout()">Đăng xuất</button></div>
+    </div>`;
+  }
+  if(!M.houseId){
+    return `<div class="card"><b>Tài khoản &amp; liên kết nhà trọ</b>
+      <p>Đang đăng nhập: <b>${esc(M.displayName||M.email)}</b> <span class="mute">(${esc(M.email)})</span></p>
+      <div class="form-msg info">Tài khoản chưa liên kết với nhà trọ nào. Hãy tạo nhà trọ mới hoặc nhập mã mời.</div>
+      <div class="row"><button class="pri" style="flex:1" onclick="openHouseSetup()">Tạo / tham gia nhà trọ</button><button class="del" onclick="logout()">Đăng xuất</button></div>
+    </div>`;
+  }
+
+  const isOwner=M.role==='owner';
+  const code=fmtCode(M.inviteCode);
+  const link=inviteLink();
+  const houseSelect=myHouses.length>1?`<label style="margin-top:10px">Chuyển nhanh nhà trọ<select onchange="selectHouse(this.value)">${myHouses.map(h=>`<option value="${h.id}" ${h.id===M.houseId?'selected':''}>${esc(h.name)} (${h.role==='owner'?'Chủ nhà':'Thành viên'})</option>`).join('')}</select></label>`:'';
+
+  const memHtml=houseMembers.length?`<div class="member-list">${houseMembers.map(u=>{
+    const self=u.user_id===M.userId;
+    const name=u.display_name||u.email.split('@')[0]||'Thành viên';
+    return `<div class="member-row">
+      <div class="avatar" aria-hidden="true">${esc(initials(name))}</div>
+      <div class="member-info">
+        <b>${esc(name)} ${self?'<span class="badge self">Bạn</span>':''} <span class="badge ${u.role==='owner'?'owner':''}">${u.role==='owner'?'Chủ nhà':'Thành viên'}</span></b>
+        <span>${esc(u.email)}</span>
+      </div>
+      ${u.role!=='owner'&&(isOwner||self)?`<button type="button" class="del" style="min-height:2.1rem;padding:4px 10px;font-size:.82rem" data-uid="${esc(u.user_id)}" data-name="${esc(name)}" onclick="removeMember(this.dataset.uid,this.dataset.name)">${self?'Rời':'Xóa'}</button>`:''}
+    </div>`;
+  }).join('')}</div>`:`<p class="mute">Chưa tải được danh sách thành viên. Bấm “Đồng bộ ngay” khi có mạng.</p>`;
+
+  return `<div class="card">
+    <div class="acct-head">
+      <div>
+        <b style="font-size:1.05rem">${esc(M.houseName||'Nhà trọ')}</b>
+        <span class="badge ${isOwner?'owner':''}" style="margin-left:4px">${isOwner?'Chủ nhà':'Thành viên'}</span>
+        <div class="mute">${esc(M.displayName||'')} · ${esc(M.email)}</div>
+      </div>
+      ${isOwner?`<button type="button" style="min-height:2.1rem;padding:4px 10px;font-size:.82rem" onclick="renameHousePrompt()">Đổi tên</button>`:''}
+    </div>
+    ${houseSelect}
+    <div class="row">
+      <button class="pri" style="flex:1" onclick="sync(true);refreshHouseMeta(true)">Đồng bộ ngay</button>
+      <button class="soft" onclick="openHouseSetup(true)">+ Nhà trọ khác</button>
+    </div>
+
+    <div class="invite-box">
+      <b style="color:var(--brass-ink)">Mã mời dùng chung cho người nhà</b>
+      <div class="mute">Gửi mã này cho vợ/chồng hoặc quản lý: họ tự đăng ký tài khoản riêng rồi nhập mã là đồng bộ chung được ngay.</div>
+      <div class="invite-code">${esc(code||'••••••••')}</div>
+      <div class="row">
+        <button type="button" class="pri" style="flex:1" onclick="copyStr('${esc(code)}',this,'Đã chép mã')">Sao chép mã</button>
+        ${link?`<button type="button" style="flex:1" onclick="copyStr('${esc(link)}',this,'Đã chép link')">Sao chép link</button>`:''}
+        <button type="button" style="flex:1" onclick="shareInviteZalo(this)">Gửi qua Zalo</button>
+        ${isOwner?`<button type="button" style="flex:1" onclick="rotateCode()">Đổi mã</button>`:''}
+      </div>
+    </div>
+
+    <div class="row between" style="margin-top:8px">
+      <b style="font-size:.95rem">Thành viên đang dùng chung (${houseMembers.length||'—'})</b>
+    </div>
+    ${memHtml}
+
+    <hr class="split">
+    <div class="row between">
+      <span class="mute" style="font-size:.8rem">${esc(syncText||'Đã kết nối')}</span>
+      <button type="button" class="del" onclick="logout()">Đăng xuất</button>
+    </div>
+  </div>`;
+}
+
+/* SQL cài đặt đi kèm nút sao chép trong app */
+const SB_SQL=`-- Dán vào Supabase -> SQL Editor -> Run (chi tiết đầy đủ xem file supabase-setup.sql)
+create extension if not exists pgcrypto;
+create table if not exists public.houses (id uuid primary key default gen_random_uuid(), name text not null, invite_code text not null unique, owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade, created_at timestamptz not null default now());
+create table if not exists public.house_members (house_id uuid not null references public.houses(id) on delete cascade, user_id uuid not null references auth.users(id) on delete cascade, email text not null default '', display_name text not null default '', role text not null default 'member' check (role in ('owner','member')), joined_at timestamptz not null default now(), primary key (house_id, user_id));
+create table if not exists public.nhatro_data (house_id uuid not null references public.houses(id) on delete cascade, id text not null, data jsonb, updated_at timestamptz not null default now(), updated_by uuid default auth.uid(), primary key (house_id, id));
+create index if not exists idx_nhatro_data_sync on public.nhatro_data (house_id, updated_at, id);
+create index if not exists idx_house_members_user on public.house_members (user_id);
+create or replace function public.nhatro_data_touch() returns trigger language plpgsql security definer set search_path = public as $$ begin new.updated_at := clock_timestamp(); if auth.uid() is not null then new.updated_by := auth.uid(); end if; return new; end $$;
+drop trigger if exists trg_nhatro_data_touch on public.nhatro_data;
+create trigger trg_nhatro_data_touch before insert or update on public.nhatro_data for each row execute function public.nhatro_data_touch();
+create or replace function public.is_house_member(p_house_id uuid) returns boolean language sql security definer set search_path = public stable as $$ select exists (select 1 from public.house_members where house_id = p_house_id and user_id = auth.uid()); $$;
+create or replace function public.is_house_owner(p_house_id uuid) returns boolean language sql security definer set search_path = public stable as $$ select exists (select 1 from public.house_members where house_id = p_house_id and user_id = auth.uid() and role = 'owner'); $$;
+create or replace function public.gen_invite_code() returns text language plpgsql security definer set search_path = public volatile as $$ declare chars constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; bytes bytea; code text; i int; begin loop bytes := gen_random_bytes(8); code := ''; for i in 0..7 loop code := code || substr(chars, 1 + (get_byte(bytes, i) % length(chars)), 1); end loop; exit when not exists (select 1 from public.houses where invite_code = code); end loop; return code; end $$;
+create or replace function public.create_house(p_name text, p_display_name text default '') returns public.houses language plpgsql security definer set search_path = public as $$ declare v_uid uuid := auth.uid(); v_email text := lower(coalesce(auth.jwt()->>'email','')); v_meta text := coalesce(auth.jwt()->'user_metadata'->>'display_name',''); v_d text; v_h public.houses; begin if v_uid is null then raise exception 'Vui lòng đăng nhập trước.'; end if; if length(trim(coalesce(p_name,''))) < 1 then raise exception 'Tên nhà trọ không được để trống.'; end if; v_d := coalesce(nullif(trim(p_display_name),''),nullif(trim(v_meta),''),nullif(split_part(v_email,'@',1),''),'Chủ nhà'); insert into public.houses(name,invite_code,owner_id) values (left(trim(p_name),80),public.gen_invite_code(),v_uid) returning * into v_h; insert into public.house_members(house_id,user_id,email,display_name,role) values (v_h.id,v_uid,v_email,left(v_d,60),'owner'); return v_h; end $$;
+create or replace function public.join_house_by_code(p_code text, p_display_name text default '') returns public.houses language plpgsql security definer set search_path = public as $$ declare v_uid uuid := auth.uid(); v_email text := lower(coalesce(auth.jwt()->>'email','')); v_meta text := coalesce(auth.jwt()->'user_metadata'->>'display_name',''); v_c text := upper(regexp_replace(coalesce(p_code,''),'[^A-Za-z0-9]','','g')); v_d text; v_h public.houses; begin if v_uid is null then raise exception 'Vui lòng đăng nhập trước.'; end if; if length(v_c) < 6 then raise exception 'Mã mời chưa đủ ký tự.'; end if; select * into v_h from public.houses where invite_code = v_c; if v_h.id is null then raise exception 'Mã mời không đúng hoặc đã được đổi mới.'; end if; v_d := coalesce(nullif(trim(p_display_name),''),nullif(trim(v_meta),''),nullif(split_part(v_email,'@',1),''),'Thành viên'); insert into public.house_members(house_id,user_id,email,display_name,role) values (v_h.id,v_uid,v_email,left(v_d,60),'member') on conflict (house_id,user_id) do nothing; return v_h; end $$;
+create or replace function public.rotate_invite_code(p_house_id uuid) returns text language plpgsql security definer set search_path = public as $$ declare v_c text; begin if not public.is_house_owner(p_house_id) then raise exception 'Chỉ chủ nhà mới đổi được mã mời.'; end if; v_c := public.gen_invite_code(); update public.houses set invite_code = v_c where id = p_house_id; return v_c; end $$;
+create or replace function public.rename_house(p_house_id uuid, p_name text) returns public.houses language plpgsql security definer set search_path = public as $$ declare v_h public.houses; begin if not public.is_house_owner(p_house_id) then raise exception 'Chỉ chủ nhà mới đổi được tên nhà trọ.'; end if; if length(trim(coalesce(p_name,''))) < 1 then raise exception 'Tên nhà trọ không được để trống.'; end if; update public.houses set name = left(trim(p_name),80) where id = p_house_id returning * into v_h; return v_h; end $$;
+create or replace function public.remove_house_member(p_house_id uuid, p_user_id uuid) returns void language plpgsql security definer set search_path = public as $$ declare v_uid uuid := auth.uid(); v_r text; begin if v_uid is null then raise exception 'Vui lòng đăng nhập trước.'; end if; select role into v_r from public.house_members where house_id = p_house_id and user_id = p_user_id; if v_r is null then raise exception 'Không tìm thấy thành viên này.'; end if; if v_r = 'owner' then raise exception 'Không thể xóa chủ nhà.'; end if; if v_uid <> p_user_id and not public.is_house_owner(p_house_id) then raise exception 'Chỉ chủ nhà mới xóa được thành viên khác.'; end if; delete from public.house_members where house_id = p_house_id and user_id = p_user_id; end $$;
+create or replace function public.my_houses() returns table (id uuid, name text, invite_code text, owner_id uuid, role text, member_count bigint, created_at timestamptz) language sql security definer set search_path = public stable as $$ select h.id,h.name,h.invite_code,h.owner_id,m.role,(select count(*) from public.house_members hm where hm.house_id = h.id),h.created_at from public.houses h join public.house_members m on m.house_id = h.id where m.user_id = auth.uid() order by h.created_at asc; $$;
+alter table public.houses enable row level security;
+alter table public.house_members enable row level security;
+alter table public.nhatro_data enable row level security;
+revoke all on public.houses, public.house_members, public.nhatro_data from public, anon, authenticated;
+grant select on public.houses, public.house_members to authenticated;
+grant select, insert, update on public.nhatro_data to authenticated;
+revoke execute on function public.nhatro_data_touch(), public.gen_invite_code() from public, anon, authenticated;
+revoke execute on function public.is_house_member(uuid), public.is_house_owner(uuid), public.create_house(text,text), public.join_house_by_code(text,text), public.rotate_invite_code(uuid), public.rename_house(uuid,text), public.remove_house_member(uuid,uuid), public.my_houses() from public, anon;
+grant execute on function public.is_house_member(uuid), public.is_house_owner(uuid), public.create_house(text,text), public.join_house_by_code(text,text), public.rotate_invite_code(uuid), public.rename_house(uuid,text), public.remove_house_member(uuid,uuid), public.my_houses() to authenticated;
+drop policy if exists houses_select_member on public.houses;
+create policy houses_select_member on public.houses for select to authenticated using (public.is_house_member(id));
+drop policy if exists members_select_same_house on public.house_members;
+create policy members_select_same_house on public.house_members for select to authenticated using (public.is_house_member(house_id));
+drop policy if exists data_member_all on public.nhatro_data;
+create policy data_member_all on public.nhatro_data for all to authenticated using (public.is_house_member(house_id)) with check (public.is_house_member(house_id));`;
+async function copySql(b){
+  if(!await copyStr(SB_SQL,b,'Đã sao chép SQL')){
+    modal(`<textarea readonly>${esc(SB_SQL)}</textarea><button class="dong" onclick="dlg.close()">Đóng</button>`);
+  }
+}
+
+/* Xử lý liên kết đặt lại mật khẩu / xác nhận email từ Supabase */
+async function handleAuthHash(){
+  if(!location.hash||location.hash.length<5)return false;
+  const p=new URLSearchParams(location.hash.slice(1));
+  const errDesc=p.get('error_description')||p.get('error');
+  const access=p.get('access_token'),refresh=p.get('refresh_token'),type=p.get('type');
+  if(!errDesc&&!access)return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(errDesc){openAuth('login',viErr(errDesc),true);return true}
+  const url=M?.url||SB_DEFAULT_URL,key=M?.key||SB_DEFAULT_KEY;
+  if(access&&type==='recovery'){
+    M={...(M||{}),url,key,token:access,refresh:refresh||'',het:Date.now()+(+p.get('expires_in')-60||3540)*1000,needRelogin:false};
+    await store.save(M,'sync');
+    modal(`<h3>Đặt mật khẩu mới</h3>
+      <p class="mute">Nhập mật khẩu mới cho tài khoản của bạn (tối thiểu 6 ký tự).</p>
+      <div id="pw_msg"></div>
+      <label>Mật khẩu mới<input id="f_newpw" type="password" minlength="6" autocomplete="new-password"></label>
+      <label>Nhập lại mật khẩu<input id="f_newpw2" type="password" minlength="6" autocomplete="new-password"></label>
+      <div class="row"><button class="pri" style="flex:1" onclick="submitNewPassword()">Lưu mật khẩu mới</button><button class="dong" onclick="dlg.close()">Để sau</button></div>`);
+    return true;
+  }
+  if(access){
+    try{
+      const user=await sbFetch(url,key,'/auth/v1/user',{method:'GET'},access);
+      M={url,key,email:(user?.email||'').toLowerCase(),userId:user?.id||'',displayName:user?.user_metadata?.display_name||'',token:access,refresh:refresh||'',het:Date.now()+(+p.get('expires_in')-60||3540)*1000,on:false,needRelogin:false,houseId:'',houseName:'',inviteCode:'',role:'',base:{},since:''};
+      await store.save(M,'sync');
+      await refreshHouseMeta(false);
+      openHouseSetup();
+      return true;
+    }catch{}
+  }
+  return false;
+}
+async function submitNewPassword(){
+  const p1=$('#f_newpw').value,p2=$('#f_newpw2').value,box=$('#pw_msg');
+  if(p1.length<6){box.innerHTML='<div class="form-msg err">Mật khẩu phải có ít nhất 6 ký tự.</div>';return}
+  if(p1!==p2){box.innerHTML='<div class="form-msg err">Hai lần nhập mật khẩu chưa khớp.</div>';return}
+  try{
+    const u=await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:p1})});
+    if(u){
+      M.userId=u.id||M.userId||'';
+      M.email=(u.email||M.email||'').toLowerCase();
+      M.displayName=u.user_metadata?.display_name||M.displayName||M.email.split('@')[0];
+      await store.save(M,'sync');
+    }
+    dlg.close();alert('Đã đổi mật khẩu thành công!');
+    openHouseSetup();
+  }catch(err){box.innerHTML=`<div class="form-msg err">${esc(err.message)}</div>`}
+}
+
+/* Đọc mã mời trên URL (?moi=XXXX hoặc ?invite=XXXX) */
+function readInviteParam(){
+  const q=new URLSearchParams(location.search);
+  const raw=q.get('moi')||q.get('invite')||'';
+  if(raw){
+    const c=normCode(raw);
+    if(c.length>=6){
+      pendingInvite=c;
+      try{sessionStorage.setItem('nhatro_invite',c)}catch{}
+    }
+  }else{
+    try{pendingInvite=normCode(sessionStorage.getItem('nhatro_invite')||'')}catch{}
+  }
+}
+
+setInterval(()=>sync(),20000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+
+readInviteParam();
+store.load().then(async d=>{
+  S=d?upgrade(d):mock();
+  await store.save(S);
+  M=await store.load('sync');
+  /* Tương thích ngược với phiên bản cũ chưa có houseId */
+  if(M&&M.token&&!M.houseId){
+    M.on=false;
+    await store.save(M,'sync');
+  }
+  render();
+  if(await handleAuthHash())return;
+  if(M?.token&&!M.needRelogin){
+    if(M.houseId){
+      await refreshHouseMeta(true);
+      await sync();
+    }else if(pendingInvite){
+      openHouseSetup();
+    }
+  }else if(pendingInvite){
+    openAuth('register');
+  }
+}).catch(()=>{$('#app').textContent='Không mở được dữ liệu. Hãy đóng và mở lại ứng dụng.'});
+</script>
+</body>
+</html>
